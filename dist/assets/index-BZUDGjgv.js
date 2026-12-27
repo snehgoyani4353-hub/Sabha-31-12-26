@@ -880,23 +880,23 @@ function DjMilestoneEditor({milestones:e,durationSec:durProp,onSave:t,theme:n=`d
   ]})
 }
 var FR_PORTALS=[
-  {level:1,x:21.5,y:49.4,px:215,py:278},
-  {level:2,x:40.5,y:28.8,px:405,py:162},
-  {level:3,x:59.5,y:51.9,px:595,py:292},
-  {level:4,x:78.5,y:28.1,px:785,py:158}
+  {level:1,x:16,y:49,px:160,py:276},
+  {level:2,x:40,y:34,px:400,py:191},
+  {level:3,x:64,y:49.5,px:640,py:278},
+  {level:4,x:86,y:32.5,px:860,py:183}
 ];
 var FR_TOP_SEGS=[
-  `M 215 278 C 325 335, 305 120, 405 162`,
-  `M 405 162 C 505 204, 485 350, 595 292`,
-  `M 595 292 C 705 234, 680 112, 785 158`
+  `M 160 276 C 255 276, 295 191, 400 191`,
+  `M 400 191 C 505 191, 535 278, 640 278`,
+  `M 640 278 C 745 278, 760 183, 860 183`
 ];
-var FR_LANE_OFF=[0,22,44,66];
+var FR_LANE_OFF=[0,26,52,78];
 function frLaneSegs(off){
-  let y1=368+off,y2=250+off,y3=382+off,y4=248+off;
+  let y1=372+off,y2=282+off,y3=376+off,y4=274+off;
   return[
-    `M 215 ${y1} C 330 ${y1+72}, 290 ${y2-56}, 405 ${y2}`,
-    `M 405 ${y2} C 520 ${y2+56}, 480 ${y3+68}, 595 ${y3}`,
-    `M 595 ${y3} C 710 ${y3-68}, 675 ${y4-56}, 785 ${y4}`
+    `M 150 ${y1} C 265 ${y1}, 280 ${y2}, 400 ${y2}`,
+    `M 400 ${y2} C 520 ${y2}, 530 ${y3}, 640 ${y3}`,
+    `M 640 ${y3} C 750 ${y3}, 755 ${y4}, 860 ${y4}`
   ]
 }
 var FR_ALL_LANES=FR_LANE_OFF.map(off=>frLaneSegs(off));
@@ -1157,7 +1157,7 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
       /* 4 Circular Starting Badges with Team Name's First Letter */
       teams.map((tm,ti)=>A.jsx(`div`,{
         className:`fr-start-badge`,
-        style:{left:`21.5%`,top:`${((368+FR_LANE_OFF[ti])/5.625).toFixed(2)}%`,backgroundColor:colors[ti],boxShadow:`0 0 14px ${colors[ti]}CC, 0 4px 12px rgba(0,0,0,0.6)`},
+        style:{left:`15%`,top:`${((372+FR_LANE_OFF[ti])/5.625).toFixed(2)}%`,backgroundColor:colors[ti],boxShadow:`0 0 14px ${colors[ti]}CC, 0 4px 12px rgba(0,0,0,0.6)`},
         title:tm.name,
         children:frInitial(tm.name)
       },`sb-${tm.id}`)),
@@ -1166,7 +1166,7 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
       teams.map((tm,ti)=>A.jsx(`div`,{
         ref:el=>{orbRefs.current[ti]=el},
         className:`fr-tip-orb`,
-        style:{left:`21.5%`,top:`${((368+FR_LANE_OFF[ti])/5.625).toFixed(2)}%`,backgroundColor:colors[ti],boxShadow:`0 0 18px ${colors[ti]}, 0 0 32px ${colors[ti]}99`,opacity:0},
+        style:{left:`15%`,top:`${((372+FR_LANE_OFF[ti])/5.625).toFixed(2)}%`,backgroundColor:colors[ti],boxShadow:`0 0 18px ${colors[ti]}, 0 0 32px ${colors[ti]}99`,opacity:0},
         children:frInitial(tm.name)
       },`ob-${tm.id}`))
     ]})})
