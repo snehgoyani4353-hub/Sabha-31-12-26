@@ -879,88 +879,98 @@ function DjMilestoneEditor({milestones:e,durationSec:durProp,onSave:t,theme:n=`d
     ]})
   ]})
 }
-var RM_NODES=[
-  {level:1,letter:`A`,x:15,y:67.6,px:360,py:380},
-  {level:2,letter:`B`,x:38.33,y:31.1,px:920,py:175},
-  {level:3,letter:`C`,x:61.67,y:70.2,px:1480,py:395},
-  {level:4,letter:`D`,x:85,y:34.7,px:2040,py:195}
+var FR_PORTALS=[
+  {level:1,x:16,y:49,px:160,py:276},
+  {level:2,x:40,y:34,px:400,py:191},
+  {level:3,x:64,y:49.5,px:640,py:278},
+  {level:4,x:86,y:32.5,px:860,py:183}
 ];
-var RM_SEGS=[
-  `M 360 380 C 660 510, 620 95, 920 175`,
-  `M 920 175 C 1220 255, 1170 495, 1480 395`,
-  `M 1480 395 C 1780 295, 1740 85, 2040 195`
+var FR_TOP_SEGS=[
+  `M 160 276 C 255 276, 295 191, 400 191`,
+  `M 400 191 C 505 191, 535 278, 640 278`,
+  `M 640 278 C 745 278, 760 183, 860 183`
 ];
-var RM_STARS_FAR=Array.from({length:54},(e,i)=>({
-  x:`${(i*23+3)%99}%`,
-  y:`${(i*37+9)%94}%`,
-  sz:i%5===0?4.5:i%2===0?3:2,
-  op:i%3===0?.95:.56,
-  alt:i%4===0
-}));
-var RM_BOKEH_NEAR=Array.from({length:26},(e,i)=>({
-  x:`${(i*17+4)%97}%`,
-  y:`${(i*29+7)%90}%`,
-  w:i%3===0?64:38,
-  h:i%3===0?14:8,
-  alt:i%2===0
-}));
-var RM_SPEEDS=Array.from({length:16},(e,i)=>({
-  y:`${(i*11+5)%92}%`,
-  w:`${12+(i%4)*7}vw`,
-  dur:`${.48+(i%5)*.14}s`,
-  del:`${(i%6)*.11}s`,
-  alt:i%2===0
-}));
-var RM_BURST_ANGLES=[0,30,60,90,120,150,180,210,240,270,300,330];var RM_EMBER_ANGLES=[15,60,105,150,195,240,285,330];
-function rmTeamVars(hex){
-  let h=(hex||`#D4AF37`).replace(`#`,``).toLowerCase();
+var FR_LANE_OFF=[0,26,52,78];
+function frLaneSegs(off){
+  let y1=372+off,y2=282+off,y3=376+off,y4=274+off;
+  return[
+    `M 150 ${y1} C 265 ${y1}, 280 ${y2}, 400 ${y2}`,
+    `M 400 ${y2} C 520 ${y2}, 530 ${y3}, 640 ${y3}`,
+    `M 640 ${y3} C 750 ${y3}, 755 ${y4}, 860 ${y4}`
+  ]
+}
+var FR_ALL_LANES=FR_LANE_OFF.map(off=>frLaneSegs(off));
+/* Distinct jewel colors for all 4 parallel lines — softens harsh crimson-red Kumkum to regal amethyst */
+function frTeamColor(hex,idx){
+  let h=(hex||``).replace(`#`,``).toLowerCase();
   if(h.length===3)h=h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
   let n=parseInt(h,16);
-  if(isNaN(n))n=0xd4af37;
-  let r=(n>>16)&255,g=(n>>8)&255,b=n&255;
-  /* Never show red/crimson on the sacred journey stage — harmonize cleanly to gold/amber/teal/sapphire */
-  if(r>120&&r>g*1.35&&r>b*1.35){
-    if(g>=70){r=214;g=158;b=46}else{r=212;g=175;b=55}
+  if(!isNaN(n)){
+    let r=(n>>16)&255,g=(n>>8)&255,b=n&255;
+    if(r>120&&r>g*1.45&&r>b*1.45&&g<65)return`#C084FC`;
+    if(r>180&&g>60&&g<120&&b<40)return`#F59E0B`;
+    if(g>100&&b>90&&r<50)return`#14B8A6`;
+    if(b>100&&r<60&&g<95)return`#60A5FA`;
+    return`#${h}`
   }
-  let sc=255/Math.max(1,Math.max(r,g,b)),
-      f=.58*sc+.42,
-      br=Math.min(255,Math.round(r*f+22)),
-      bg=Math.min(255,Math.round(g*f+22)),
-      bb=Math.min(255,Math.round(b*f+22));
-  return{
-    "--tc":`rgb(${r},${g},${b})`,
-    "--tc-bright":`rgb(${br},${bg},${bb})`,
-    "--tc-glow":`rgba(${br},${bg},${bb},0.65)`,
-    "--tc-soft":`rgba(${br},${bg},${bb},0.26)`,
-    "--tc-deep":`rgba(18,14,24,0.90)`
-  }
+  return[`#F59E0B`,`#14B8A6`,`#60A5FA`,`#C084FC`][idx%4]
+}
+function frInitial(name){
+  return((name||`T`).replace(/^Team\s+/i,``).trim().charAt(0)||`T`).toUpperCase()
+}
+function frMischiefPos(t,target,seed,idx){
+  if(t<=0)return 0;
+  if(t>=0.999)return target;
+  if(target<=0)return 0;
+  let ph1=((seed*1.37+idx*1.91)%6.283),
+      ph2=((seed*2.13+idx*2.67)%6.283),
+      ph3=((seed*0.89+idx*3.41)%6.283),
+      /* Rise briskly early so teams tease near upper portals */
+      base=target*Math.min(1,t*1.22),
+      /* Full wild chaos in middle, decaying smoothly to 0 right at the end (t=1) */
+      env=Math.pow(Math.sin(t*Math.PI),1.1)*Math.pow(1-t,0.52)*1.55,
+      wave=Math.sin(t*Math.PI*5+ph1)*0.56+Math.sin(t*Math.PI*9+ph2)*0.36+Math.cos(t*Math.PI*13+ph3)*0.18,
+      /* Dramatic late fake-out: teams dart far away from Akshardham / forward close to it, then snap to truth! */
+      teaseWin=Math.exp(-Math.pow((t-0.68)/0.14,2)),
+      teaseDir=(Math.sin(seed*2.7+idx*2.2)>=0?-0.72:0.52),
+      teaseShift=teaseDir*teaseWin*(target>=2?1.2:0.9),
+      raw=base+(wave*env*Math.max(0.65,target*0.44))+teaseShift;
+  /* Keep within visible canvas [0.02..2.94] during tease; only exact target=3 reaches Akshardham at t=1! */
+  return Math.max(0.02,Math.min(2.94,raw))
 }
 function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
   let r=l.useMemo(()=>djNormMilestones(e.screenControl?.divineMilestones),[e.screenControl?.divineMilestones]),
       durSec=djClampDurationSec(e.screenControl?.divineDurationSec),
-      selId=e.screenControl?.divineTeamId||e.teams[0]?.id,
-      team=l.useMemo(()=>e.teams.find(tm=>tm.id===selId)||e.teams[0],[e.teams,selId]),
-      targetScore=Math.max(0,Number(team?.score)||0),
       replayId=e.screenControl?.divineReplayId??0,
-      segRefs=l.useRef([null,null,null]),
-      glowRefs=l.useRef([null,null,null]),
-      goldRefs=l.useRef([null,null,null]),
-      segLens=l.useRef([0,0,0]),
-      worldRef=l.useRef(null),
-      farRef=l.useRef(null),
-      nearRef=l.useRef(null),
-      bgPanRef=l.useRef(null),
-      orbRef=l.useRef(null),rigRef=l.useRef(null),
+      teams=e.teams.slice(0,4),
+      colors=l.useMemo(()=>teams.map((tm,i)=>frTeamColor(tm.color,i)),[teams]),
+      targets=l.useMemo(()=>teams.map(tm=>{
+        let sc=Math.max(0,Number(tm?.score)||0);
+        if(sc<=r.swarg)return 0;
+        if(sc>r.akshardham)return 3;
+        if(sc<=r.golok){
+          let sp=Math.max(1,r.golok-r.swarg);
+          return Math.min(.84,.14+Math.max(0,Math.min(1,(sc-r.swarg)/sp))*.70)
+        }
+        if(sc<=r.vaikunth){
+          let sp=Math.max(1,r.vaikunth-r.golok);
+          return 1+Math.min(.84,.14+Math.max(0,Math.min(1,(sc-r.golok)/sp))*.70)
+        }
+        let sp=Math.max(1,r.akshardham-r.vaikunth);
+        return 2+Math.min(.84,.14+Math.max(0,Math.min(1,(sc-r.vaikunth)/sp))*.70)
+      }),[teams,r]),
+      baseRefs=l.useRef([[],[],[],[]]),
+      glowRefs=l.useRef([[],[],[],[]]),
+      lineRefs=l.useRef([[],[],[],[]]),
+      lensRef=l.useRef([[0,0,0],[0,0,0],[0,0,0],[0,0,0]]),
+      orbRefs=l.useRef([null,null,null,null]),
       rafRef=l.useRef(null),
       bTimer=l.useRef(null),
       prevRunRef=l.useRef(``),
       prevLvlRef=l.useRef(1),
-      prevDoneRef=l.useRef(`000`),
       [curLvl,setCurLvl]=l.useState(1),
-      [doneSegs,setDoneSegs]=l.useState([!1,!1,!1]),
-      [isFlying,setIsFlying]=l.useState(!1),
-      [isCliff,setIsCliff]=l.useState(!1),
-      [flashKey,setFlashKey]=l.useState(0),[hitKey,setHitKey]=l.useState(0),
+      [racing,setRacing]=l.useState(!1),
+      [flashKey,setFlashKey]=l.useState(0),
       [banner,setBanner]=l.useState(null);
 
   let fireLevel=l.useCallback(lvl=>{
@@ -968,308 +978,198 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
     if(!w)return;
     bTimer.current&&window.clearTimeout(bTimer.current);
     let nowKey=Date.now();
-    setFlashKey(nowKey),setHitKey(nowKey),
+    setFlashKey(nowKey),
     setBanner({key:nowKey,kicker:w.kicker,name:w.name}),
     t&&!n&&typeof Tn==`function`&&Tn(),
     bTimer.current=window.setTimeout(()=>setBanner(null),2200)
   },[t,n]);
 
-  /* Exact proportional position in continuous path units [0..3]:
-     0 = Swarg, 1 = Golok, 2 = Vaikunth, 3 = Akshardham.
-     Between two loks, stops cleanly between 0.14 and 0.84 so e.g. 480/500
-     hovers right near Golok WITHOUT touching it until crossed! */
-  let calcTargetPos=l.useCallback(sc=>{
-    if(sc<=r.swarg)return 0;
-    if(sc>r.akshardham)return 3;
-    if(sc<=r.golok){
-      let span=Math.max(1,r.golok-r.swarg),
-          f=Math.max(0,Math.min(1,(sc-r.swarg)/span));
-      return Math.min(.84,.14+f*.70)
-    }
-    if(sc<=r.vaikunth){
-      let span=Math.max(1,r.vaikunth-r.golok),
-          f=Math.max(0,Math.min(1,(sc-r.golok)/span));
-      return 1+Math.min(.84,.14+f*.70)
-    }
-    let span=Math.max(1,r.akshardham-r.vaikunth),
-        f=Math.max(0,Math.min(1,(sc-r.vaikunth)/span));
-    return 2+Math.min(.84,.14+f*.70)
-  },[r]);
-
-  /* Synchronous direct-DOM frame painter: locks SVG dash tip, Comet Orb,
-     Camera Pan & all 3 Parallax layers to the EXACT SAME pixel every frame! */
-  let applyFrame=l.useCallback(u=>{
-    for(let i=0;i<3;i++){
-      let base=segRefs.current[i];
-      if(!base)continue;
-      if(!segLens.current[i]&&typeof base.getTotalLength==`function`){
-        segLens.current[i]=base.getTotalLength()
+  /* Direct-DOM frame painter: locks all 4 parallel glowing lines & 4 tip orbs 1:1 with getTotalLength()! */
+  let applyAll=l.useCallback(uArr=>{
+    for(let ti=0;ti<4;ti++){
+      let u=Math.max(0,Math.min(3,uArr[ti]||0));
+      for(let si=0;si<3;si++){
+        let base=baseRefs.current[ti]?.[si];
+        if(!base)continue;
+        if(!lensRef.current[ti][si]&&typeof base.getTotalLength==`function`){
+          lensRef.current[ti][si]=base.getTotalLength()
+        }
+        let len=lensRef.current[ti][si]||0,
+            p=Math.max(0,Math.min(1,u-si)),
+            off=len*(1-p),
+            gl=glowRefs.current[ti]?.[si],
+            gd=lineRefs.current[ti]?.[si];
+        if(gl){gl.style.strokeDasharray=`${len}`;gl.style.strokeDashoffset=`${off}`;gl.style.opacity=p>0?`.52`:`0`}
+        if(gd){gd.style.strokeDasharray=`${len}`;gd.style.strokeDashoffset=`${off}`;gd.style.opacity=p>0?`1`:`0`}
       }
-      let len=segLens.current[i]||0,
-          p=Math.max(0,Math.min(1,u-i)),
-          gl=glowRefs.current[i],
-          gd=goldRefs.current[i],
-          off=len*(1-p);
-      if(gl){
-        gl.style.strokeDasharray=`${len}`;
-        gl.style.strokeDashoffset=`${off}`;
-        gl.style.opacity=p>0?`.78`:`0`
+      let sIdx=u>=3?2:Math.min(2,Math.floor(u)),
+          localF=u>=3?1:Math.max(0,Math.min(1,u-sIdx)),
+          pathEl=baseRefs.current[ti]?.[sIdx],
+          orb=orbRefs.current[ti];
+      if(orb&&pathEl&&typeof pathEl.getTotalLength==`function`){
+        let len=lensRef.current[ti][sIdx]||pathEl.getTotalLength();
+        lensRef.current[ti][sIdx]=len;
+        let pt=pathEl.getPointAtLength(len*localF);
+        orb.style.left=`${pt.x/10}%`;
+        orb.style.top=`${pt.y/5.625}%`;
+        orb.style.opacity=u>0.01?`1`:`0`
       }
-      if(gd){
-        gd.style.strokeDasharray=`${len}`;
-        gd.style.strokeDashoffset=`${off}`;
-        gd.style.opacity=p>0?`1`:`0`
-      }
-    }
-    let sIdx=u>=3?2:Math.min(2,Math.floor(u)),
-        localF=u>=3?1:Math.max(0,Math.min(1,u-sIdx)),
-        pathEl=segRefs.current[sIdx],
-        ox=RM_NODES[0].x,oy=RM_NODES[0].y;
-    if(pathEl&&typeof pathEl.getTotalLength==`function`){
-      let len=segLens.current[sIdx]||pathEl.getTotalLength();
-      segLens.current[sIdx]=len;
-      let pt=pathEl.getPointAtLength(len*localF);
-      ox=pt.x/24,oy=pt.y/5.625
-    }
-    let txPct=Math.max(-58.333,Math.min(0,20.833-ox)),
-        bgPan=-((ox-15)/70)*5.5;
-    orbRef.current&&(orbRef.current.style.left=`${ox}%`,orbRef.current.style.top=`${oy}%`);
-    worldRef.current&&(worldRef.current.style.transform=`translate3d(${txPct}%,0,0)`);
-    farRef.current&&(farRef.current.style.transform=`translate3d(${txPct*.45}%,0,0)`);
-    nearRef.current&&(nearRef.current.style.transform=`translate3d(${txPct*1.094}%,0,0)`);
-    bgPanRef.current&&(bgPanRef.current.style.transform=`translate3d(${bgPan}%,0,0) scale(1.18)`);
-    let d0=u>=.995,d1=u>=1.995,d2=u>=2.995,
-        dKey=`${d0?1:0}${d1?1:0}${d2?1:0}`;
-    if(dKey!==prevDoneRef.current){
-      prevDoneRef.current=dKey,
-      setDoneSegs([d0,d1,d2])
     }
   },[]);
 
-  /* Fast constant-speed cinematic camera flythrough (hard capped at 30s) */
-  let runAnimation=l.useCallback(()=>{
+  let runRace=l.useCallback(()=>{
     rafRef.current&&cancelAnimationFrame(rafRef.current);
-    let endPos=calcTargetPos(targetScore);
+    let maxTarget=Math.max(0,...targets);
+    applyAll([0,0,0,0]);
+    setCurLvl(1);
     prevLvlRef.current=1;
-    prevDoneRef.current=`000`;
-    setCurLvl(1),setDoneSegs([!1,!1,!1]),setIsCliff(!1);
-    applyFrame(0);
-    if(endPos<=0){
-      setIsFlying(!1);
+    if(maxTarget<=0){
+      setRacing(!1);
       rafRef.current=null;
       return
     }
-    setIsFlying(!0);
-    let totalMs=Math.min(3e4,Math.max(4e3,Math.round(durSec*1e3))),
+    setRacing(!0);
+    let seed=(Date.now()%10000)/137+Math.random()*5,
+        totalMs=Math.min(3e4,Math.max(6e3,Math.round(durSec*1e3))),
         startAt=performance.now();
     let tick=now=>{
       let el=now-startAt,
-          overall=Math.min(1,el/totalMs),
-          u=endPos*overall;
-      applyFrame(u);
-      let reachedNow=u>=3?4:u>=2?3:u>=1?2:1;
-      if(reachedNow>prevLvlRef.current){
-        prevLvlRef.current=reachedNow,
-        setCurLvl(reachedNow),
-        fireLevel(reachedNow)
+          t=Math.min(1,el/totalMs),
+          uArr=[0,1,2,3].map(i=>frMischiefPos(t,targets[i]||0,seed,i));
+      applyAll(uArr);
+      let leadU=Math.max(...uArr),
+          liveLvl=leadU>=3?4:leadU>=2?3:leadU>=1?2:1;
+      if(liveLvl!==prevLvlRef.current){
+        prevLvlRef.current=liveLvl;
+        setCurLvl(liveLvl)
       }
       if(el<totalMs){
         rafRef.current=requestAnimationFrame(tick)
       }else{
-        applyFrame(endPos);
-        setCurLvl(reachedNow),
-        setIsFlying(!1),
-        setIsCliff(endPos>0&&Math.abs(endPos-Math.round(endPos))>0.02),
+        applyAll(targets);
+        let finalMax=Math.max(0,...targets),
+            finalLvl=finalMax>=3?4:finalMax>=2?3:finalMax>=1?2:1;
+        prevLvlRef.current=finalLvl;
+        setCurLvl(finalLvl);
+        setRacing(!1);
+        fireLevel(finalLvl);
         rafRef.current=null
       }
     };
     rafRef.current=requestAnimationFrame(tick)
-  },[targetScore,calcTargetPos,durSec,fireLevel,applyFrame]);
+  },[targets,durSec,applyAll,fireLevel]);
 
-  let runKey=`${team?.id}-${replayId}-${targetScore}-${durSec}-${r.golok}-${r.vaikunth}-${r.akshardham}`;
+  let runKey=`${replayId}-${targets.map(v=>v.toFixed(3)).join(`|`)}-${durSec}`;
   l.useEffect(()=>{
     if(prevRunRef.current!==runKey){
       prevRunRef.current=runKey;
-      let id=requestAnimationFrame(()=>runAnimation());
+      let id=requestAnimationFrame(()=>runRace());
       return()=>cancelAnimationFrame(id)
     }
-  },[runKey,runAnimation]);
+  },[runKey,runRace]);
 
   l.useEffect(()=>()=>{rafRef.current&&cancelAnimationFrame(rafRef.current),bTimer.current&&window.clearTimeout(bTimer.current)},[]);
 
-  let curWorld=DJ_WORLDS[curLvl-1]||DJ_WORLDS[0],
-      tVars=l.useMemo(()=>rmTeamVars(team?.color),[team?.color]),
-      initial=(team?.name||`T`).replace(/^Team\s+/i,``).charAt(0).toUpperCase()||`T`;
+  let curWorld=DJ_WORLDS[curLvl-1]||DJ_WORLDS[0];
 
-  return A.jsxs(`div`,{className:`rm-arena ${isFlying?`is-flying`:``}`,style:tVars,children:[
-    /* Full-screen 16:9 Divine Worlds backdrop drifting subtly with camera */
+  return A.jsxs(`div`,{className:`fr-arena`,children:[
+    /* Full-screen 16:9 Divine Worlds backdrop smoothly tracking the live leader */
     A.jsxs(`div`,{className:`dj-backdrop`,"aria-hidden":`true`,children:[
-      A.jsx(`div`,{
-        ref:bgPanRef,
-        className:`rm-bg-pan`,
-        style:{transform:`translate3d(0%,0,0) scale(1.13)`},
-        children:DJ_WORLDS.map(w=>A.jsx(`div`,{
-          className:`dj-world dj-world-${w.level} ${curLvl===w.level?`is-active`:``}`,
-          style:{backgroundImage:`url(${w.img})`}
-        },w.level))
-      }),
+      DJ_WORLDS.map(w=>A.jsx(`div`,{
+        className:`dj-world dj-world-${w.level} ${curLvl===w.level?`is-active`:``}`,
+        style:{backgroundImage:`url(${w.img})`}
+      },w.level)),
       A.jsx(`div`,{className:`dj-sunrays ${curLvl===4?`level-4`:``}`}),
       A.jsx(`div`,{className:`dj-akshardham-aura ${curLvl===4?`is-active`:``}`}),
       A.jsx(`div`,{className:`dj-sparkles`,children:DJ_SPARKS.map((sp,idx)=>A.jsx(`span`,{
-        className:`dj-spark ${idx%2===0?`is-team-spark`:``}`,
-        style:{left:sp.left,width:`${sp.size+2}px`,height:`${sp.size+2}px`,animationDuration:`${Math.max(9,parseFloat(sp.dur)*1.15)}s`,animationDelay:sp.delay,opacity:curLvl===4?.95:.75}
+        className:`dj-spark`,
+        style:{left:sp.left,width:`${sp.size+1}px`,height:`${sp.size+1}px`,animationDuration:`${Math.max(9,parseFloat(sp.dur)*1.15)}s`,animationDelay:sp.delay,opacity:curLvl===4?.9:.6}
       },idx))}),
       A.jsx(`div`,{className:`dj-vignette`}),
-      A.jsx(`div`,{className:`rm-cyber-grid`}),
-      A.jsx(`div`,{className:`rm-scanline`})
+      A.jsx(`div`,{className:`rm-cyber-grid`})
     ]}),
-
-    A.jsx(`div`,{className:`rm-edge-glow`,"aria-hidden":`true`}),
     A.jsx(`div`,{className:`rm-corner tl`,"aria-hidden":`true`}),
     A.jsx(`div`,{className:`rm-corner tr`,"aria-hidden":`true`}),
     A.jsx(`div`,{className:`rm-corner bl`,"aria-hidden":`true`}),
     A.jsx(`div`,{className:`rm-corner br`,"aria-hidden":`true`}),
 
-    flashKey>0&&A.jsxs(A.Fragment,{children:[
-      A.jsx(`div`,{className:`dj-flash is-firing`},`fl-${flashKey}`),
-      A.jsx(`div`,{className:`rm-anamorphic is-firing`,"aria-hidden":`true`},`an-${flashKey}`)
-    ]}),
-
+    flashKey>0&&A.jsx(`div`,{className:`dj-flash is-firing`},`fl-${flashKey}`),
     banner&&A.jsxs(`div`,{className:`dj-banner`,role:`status`,children:[
       A.jsx(`div`,{className:`dj-banner-sub`,children:banner.kicker}),
       A.jsx(`div`,{className:`dj-banner-title`,children:banner.name.toUpperCase()})
     ]},banner.key),
 
-    /* Bold Hero Team Nameplate (dynamic team color + sweeping sheen) */
-    A.jsxs(`div`,{className:`rm-team-hud`,children:[
-      A.jsx(`div`,{className:`rm-hud-sheen`,"aria-hidden":`true`}),
-      A.jsx(`div`,{className:`rm-hud-accent`}),
-      A.jsxs(`div`,{className:`rm-team-orb-wrap`,children:[
-        A.jsx(`div`,{className:`rm-team-orb-ring`}),
-        A.jsx(`div`,{className:`rm-team-orb`,children:initial})
-      ]}),
-      A.jsxs(`div`,{className:`rm-hud-copy`,children:[
-        A.jsxs(`div`,{className:`rm-team-kicker`,children:[A.jsx(`span`,{className:`rm-live-dot`}),A.jsx(`span`,{children:`Now Ascending`})]}),
-        A.jsx(`div`,{className:`rm-team-name`,children:team?.name||`Team`}),
-        A.jsxs(`div`,{className:`rm-team-sub`,children:[A.jsx(`span`,{className:`rm-sub-star`,children:`✦`}),curWorld.name,A.jsx(`span`,{className:`rm-sub-star`,children:`✦`})]})
-      ]})
-    ]}),
+    /* Clean 4-Team Color Legend (Zero Numbers, Zero Ranks!) */
+    A.jsx(`div`,{className:`fr-legend`,children:teams.map((tm,i)=>A.jsxs(`div`,{className:`fr-leg-item`,children:[
+      A.jsx(`span`,{className:`fr-leg-dot`,style:{backgroundColor:colors[i],boxShadow:`0 0 10px ${colors[i]}`},children:frInitial(tm.name)}),
+      A.jsx(`span`,{className:`fr-leg-name`,children:tm.name})
+    ]},tm.id))}),
 
-    /* Cinematic 400vw Camera-Flythrough Stage (exact 1:1 SVG + RAF line tracking) */
-    A.jsxs(`section`,{className:`rm-cam-viewport`,onClick:runAnimation,title:`Click anywhere to replay ${team?.name||`team`}'s cinematic journey`,style:{cursor:`pointer`},children:[
-      A.jsx(`div`,{ref:farRef,className:`rm-parallax-far`,style:{transform:`translate3d(0%,0,0)`},"aria-hidden":`true`,children:
-        RM_STARS_FAR.map((st,idx)=>A.jsx(`span`,{
-          className:`rm-pstar ${st.alt?`is-team`:``}`,
-          style:{left:st.x,top:st.y,width:`${st.sz}px`,height:`${st.sz}px`,opacity:st.op}
-        },idx))
+    /* Live Status Pill (top-right) */
+    A.jsx(`div`,{className:`fr-status-pill`,children:racing?`Live Race...`:curWorld.name}),
+
+    /* ONE SINGLE 16:9 FRAME: 4 Portals above + 4 Parallel Curly Team Lines below */
+    A.jsx(`section`,{className:`fr-stage`,onClick:runRace,title:`Click anywhere to replay the 4-team race with a new mischief animation!`,children:A.jsxs(`div`,{className:`fr-canvas`,children:[
+      A.jsxs(`svg`,{className:`fr-svg`,viewBox:`0 0 1000 562.5`,preserveAspectRatio:`none`,"aria-hidden":`true`,children:[
+        /* Top subtle curved road linking the 4 portals */
+        FR_TOP_SEGS.map((d,i)=>A.jsx(`path`,{d,className:`fr-top-track`},`tt-${i}`)),
+        FR_TOP_SEGS.map((d,i)=>A.jsx(`path`,{d,className:`fr-top-dash`},`td-${i}`)),
+
+        /* 4 Parallel Subtle Dashed Guide Lanes (under the portals!) */
+        FR_ALL_LANES.map((segs,ti)=>segs.map((d,si)=>A.jsxs(A.Fragment,{children:[
+          A.jsx(`path`,{d,className:`fr-guide-shadow`}),
+          A.jsx(`path`,{d,ref:el=>{baseRefs.current[ti][si]=el},className:`fr-guide-dash`})
+        ]},`g-${ti}-${si}`))),
+
+        /* 4 Live Glowing Colored Team Lines driven atomically in RAF */
+        FR_ALL_LANES.map((segs,ti)=>segs.map((d,si)=>A.jsxs(A.Fragment,{children:[
+          A.jsx(`path`,{d,ref:el=>{glowRefs.current[ti][si]=el},className:`fr-lane-glow`,style:{stroke:colors[ti],opacity:0}}),
+          A.jsx(`path`,{d,ref:el=>{lineRefs.current[ti][si]=el},className:`fr-lane-line`,style:{stroke:colors[ti],opacity:0}})
+        ]},`l-${ti}-${si}`)))
+      ]}),
+
+      /* 4 Circular Divine World Portals sitting across the upper-mid frame */
+      FR_PORTALS.map((nd,i)=>{
+        let w=DJ_WORLDS[i],
+            isReached=nd.level<=curLvl,
+            isCurrent=nd.level===curLvl;
+        return A.jsx(`div`,{
+          className:`fr-portal rm-node lvl-${nd.level} ${isReached?`is-reached`:`is-locked`} ${isCurrent?`is-current`:``} ${isReached?`is-active`:``}`,
+          style:{left:`${nd.x}%`,top:`${nd.y}%`},
+          children:A.jsxs(`div`,{className:`rm-bezel`,children:[
+            A.jsxs(`svg`,{className:`rm-orbit-svg`,viewBox:`0 0 200 200`,"aria-hidden":`true`,children:[
+              A.jsx(`circle`,{cx:100,cy:100,r:98,className:`rm-orbit-hair`}),
+              A.jsx(`circle`,{cx:100,cy:100,r:93,className:`rm-orbit-outer`}),
+              A.jsx(`circle`,{cx:100,cy:100,r:84,className:`rm-orbit-inner`})
+            ]}),
+            isCurrent&&A.jsx(`div`,{className:`rm-halo`}),
+            A.jsxs(`div`,{className:`rm-core`,children:[
+              A.jsx(`img`,{src:w.img,alt:``,className:`rm-core-img`,"aria-hidden":`true`}),
+              A.jsx(`div`,{className:`rm-core-scrim`}),
+              A.jsx(`div`,{className:`rm-node-divider`}),
+              A.jsx(`div`,{className:`rm-world-name`,children:w.name}),
+              A.jsx(`div`,{className:`rm-node-divider`})
+            ]})
+          ]})
+        },nd.level)
       }),
 
-      A.jsx(`div`,{ref:rigRef,className:`rm-cam-rig`,children:A.jsxs(`div`,{ref:worldRef,className:`rm-world`,style:{transform:`translate3d(0%,0,0)`},children:[
-        /* Exact 64:9 viewBox (4000 x 562.5) matches 400% x 100% 16:9 canvas with ZERO stroke drift */
-        A.jsxs(`svg`,{className:`rm-svg`,viewBox:`0 0 2400 562.5`,preserveAspectRatio:`none`,"aria-hidden":`true`,children:[
-          A.jsx(`defs`,{children:A.jsxs(`linearGradient`,{id:`rmGoldGrad`,x1:`0%`,y1:`0%`,x2:`100%`,y2:`0%`,children:[
-            A.jsx(`stop`,{offset:`0%`,stopColor:tVars[`--tc-bright`]}),
-            A.jsx(`stop`,{offset:`32%`,stopColor:`#fff7d6`}),
-            A.jsx(`stop`,{offset:`68%`,stopColor:`#ffd866`}),
-            A.jsx(`stop`,{offset:`100%`,stopColor:tVars[`--tc-bright`]})
-          ]})}),
-          RM_SEGS.map((d,i)=>A.jsx(`path`,{d,className:`rm-track-shadow`},`sh-${i}`)),
-          RM_SEGS.map((d,i)=>A.jsx(`path`,{d,className:`rm-track-base`},`bs-${i}`)),
-          RM_SEGS.map((d,i)=>A.jsx(`path`,{d,ref:el=>{segRefs.current[i]=el},className:`rm-track-dash`},`ds-${i}`)),
-          RM_SEGS.map((d,i)=>A.jsx(`path`,{d,ref:el=>{glowRefs.current[i]=el},className:`rm-track-glow`,style:{opacity:0}},`gw-${i}`)),
-          RM_SEGS.map((d,i)=>A.jsx(`path`,{d,ref:el=>{goldRefs.current[i]=el},className:`rm-track-gold`,style:{opacity:0}},`gd-${i}`)),
-          RM_SEGS.map((d,i)=>doneSegs[i]?A.jsx(`path`,{d,className:`rm-track-pulse`},`pl-${i}`):null)
-        ]}),
+      /* 4 Circular Starting Badges with Team Name's First Letter */
+      teams.map((tm,ti)=>A.jsx(`div`,{
+        className:`fr-start-badge`,
+        style:{left:`15%`,top:`${((372+FR_LANE_OFF[ti])/5.625).toFixed(2)}%`,backgroundColor:colors[ti],boxShadow:`0 0 14px ${colors[ti]}CC, 0 4px 12px rgba(0,0,0,0.6)`},
+        title:tm.name,
+        children:frInitial(tm.name)
+      },`sb-${tm.id}`)),
 
-        /* 4 Monumental Living Cosmic Stargate Portals */
-        RM_NODES.map((nd,i)=>{
-          let w=DJ_WORLDS[i],
-              isReached=nd.level<=curLvl,
-              isCurrent=nd.level===curLvl;
-          return A.jsxs(`div`,{
-            className:`rm-node lvl-${nd.level} ${isReached?`is-reached`:`is-locked`} ${isCurrent?`is-current`:``} ${isReached?`is-active`:``}`,
-            style:{left:`${nd.x}%`,top:`${nd.y}%`},
-            children:[
-              A.jsxs(`div`,{className:`rm-bezel`,children:[
-                A.jsxs(`svg`,{className:`rm-orbit-svg`,viewBox:`0 0 200 200`,"aria-hidden":`true`,children:[
-                  A.jsx(`circle`,{cx:100,cy:100,r:98,className:`rm-orbit-hair`}),
-                  A.jsx(`circle`,{cx:100,cy:100,r:93,className:`rm-orbit-outer`}),
-                  A.jsx(`circle`,{cx:100,cy:100,r:84,className:`rm-orbit-inner`}),
-                  A.jsx(`line`,{x1:100,y1:0,x2:100,y2:9,className:`rm-orbit-tick`}),
-                  A.jsx(`line`,{x1:100,y1:191,x2:100,y2:200,className:`rm-orbit-tick`}),
-                  A.jsx(`line`,{x1:0,y1:100,x2:9,y2:100,className:`rm-orbit-tick`}),
-                  A.jsx(`line`,{x1:191,y1:100,x2:200,y2:100,className:`rm-orbit-tick`}),
-                  A.jsxs(`g`,{className:`rm-orbit-beads`,children:[
-                    A.jsx(`circle`,{cx:100,cy:7,r:3.4,className:`rm-orbit-bead`}),
-                    A.jsx(`circle`,{cx:193,cy:100,r:2.8,className:`rm-orbit-bead rm-bead-alt`}),
-                    A.jsx(`circle`,{cx:100,cy:193,r:3.4,className:`rm-orbit-bead`}),
-                    A.jsx(`circle`,{cx:7,cy:100,r:2.8,className:`rm-orbit-bead rm-bead-alt`})
-                  ]})
-                ]}),
-                isCurrent&&A.jsxs(A.Fragment,{children:[
-                  A.jsx(`div`,{className:`rm-halo`}),
-                  A.jsx(`div`,{className:`rm-halo rm-halo-2`})
-                ]}),
-                isReached&&A.jsx(`div`,{className:`rm-portal-pillar`,"aria-hidden":`true`}),
-                banner&&isCurrent&&A.jsxs(A.Fragment,{children:[
-                  A.jsx(`div`,{className:`rm-shockwave`},`sw1-${banner.key}`),
-                  A.jsx(`div`,{className:`rm-shockwave rm-shockwave-2`},`sw2-${banner.key}`),
-                  A.jsxs(`div`,{className:`rm-burst`,"aria-hidden":`true`,children:[
-                    RM_BURST_ANGLES.map(ang=>A.jsx(`span`,{
-                      className:`rm-burst-spark`,
-                      style:{transform:`rotate(${ang}deg)`}
-                    },`sp-${ang}`)),
-                    RM_EMBER_ANGLES.map(ang=>A.jsx(`span`,{
-                      className:`rm-burst-ember`,
-                      style:{transform:`rotate(${ang}deg)`}
-                    },`em-${ang}`))
-                  ]},`br-${banner.key}`)
-                ]}),
-                A.jsxs(`div`,{className:`rm-core`,children:[
-                  A.jsx(`img`,{src:w.img,alt:``,className:`rm-core-img`,"aria-hidden":`true`}),
-                  A.jsx(`div`,{className:`rm-core-rays`,"aria-hidden":`true`}),
-                  A.jsx(`div`,{className:`rm-core-scrim`}),
-                  A.jsx(`div`,{className:`rm-core-sweep`}),
-                  A.jsx(`div`,{className:`rm-node-divider`}),
-                  A.jsx(`div`,{className:`rm-world-name`,children:w.name}),
-                  A.jsx(`div`,{className:`rm-node-divider`})
-                ]})
-              ]})
-            ]
-          },nd.level)
-        }),
-
-        /* Blazing Team Comet welded to the exact path tip inside RAF */
-        A.jsxs(`div`,{
-          ref:orbRef,
-          className:`rm-traveler ${isCliff?`is-cliff`:``}`,
-          style:{left:`${RM_NODES[0].x}%`,top:`${RM_NODES[0].y}%`},
-          children:[
-            isFlying&&A.jsxs(A.Fragment,{children:[
-              A.jsx(`div`,{className:`rm-comet-plume`,"aria-hidden":`true`}),
-              A.jsx(`div`,{className:`rm-comet-tail`,"aria-hidden":`true`})
-            ]}),
-            A.jsx(`div`,{className:`rm-traveler-flare`}),
-            A.jsx(`div`,{className:`rm-traveler-pulse`}),
-            A.jsx(`div`,{className:`rm-traveler-ring2`}),
-            A.jsx(`div`,{className:`rm-traveler-ring`}),
-            A.jsxs(`div`,{className:`rm-comet-orbit`,"aria-hidden":`true`,children:[
-              A.jsx(`span`,{className:`rm-firefly f1`}),
-              A.jsx(`span`,{className:`rm-firefly f2`}),
-              A.jsx(`span`,{className:`rm-firefly f3`})
-            ]}),
-            A.jsx(`div`,{className:`rm-traveler-sphere`,children:initial})
-          ]
-        })
-      ]})}),
-
-      A.jsx(`div`,{ref:nearRef,className:`rm-parallax-near`,style:{transform:`translate3d(0%,0,0)`},"aria-hidden":`true`,children:
-        RM_BOKEH_NEAR.map((bk,idx)=>A.jsx(`span`,{
-          className:`rm-pbokeh ${bk.alt?`is-team`:``}`,
-          style:{left:bk.x,top:bk.y,width:`${bk.w}px`,height:`${bk.h}px`}
-        },idx))
-      })
-    ]})
+      /* 4 Moving Luminous Tip Orbs welded directly to each team line tip */
+      teams.map((tm,ti)=>A.jsx(`div`,{
+        ref:el=>{orbRefs.current[ti]=el},
+        className:`fr-tip-orb`,
+        style:{left:`15%`,top:`${((372+FR_LANE_OFF[ti])/5.625).toFixed(2)}%`,backgroundColor:colors[ti],boxShadow:`0 0 18px ${colors[ti]}, 0 0 32px ${colors[ti]}99`,opacity:0},
+        children:frInitial(tm.name)
+      },`ob-${tm.id}`))
+    ]})})
   ]})
 }
 function ii({state:e}){let[t,n]=l.useState(()=>Date.now()),r=typeof window<`u`&&new URLSearchParams(window.location.search).get(`preview`)===`1`,i=l.useRef(!1),a=l.useRef(!1),o=l.useRef(e.lastKirtanCallAt),s=e.screenControl,{coverUrl:c}=vr(e.coverPhotoUpdatedAt,()=>{}),[u,d]=l.useState(()=>s.stageVisible?`live`:`cover`),[f,p]=l.useState(()=>!s.stageVisible&&s.hiddenMode===`curtain`),m=l.useRef(!0);l.useEffect(()=>{if(m.current){m.current=!1;return}let e=[],t=(t,n)=>{let r=window.setTimeout(t,n);e.push(r)},n=s.stageVisible?`live`:`cover`,r=!s.stageVisible&&s.hiddenMode===`curtain`;return t(()=>{p(!0),t(()=>{d(n),r||t(()=>{p(!1)},1e3)},920)},0),()=>{for(let t of e)window.clearTimeout(t)}},[s.stageVisible,s.hiddenMode,s.curtainTransitionId]),l.useEffect(()=>{let e=window.setInterval(()=>n(Date.now()),120);return()=>window.clearInterval(e)},[]),l.useEffect(()=>{e.lastKirtanCallAt&&e.lastKirtanCallAt!==o.current&&(o.current=e.lastKirtanCallAt,e.settings.soundEnabled&&!r&&Tn())},[e.lastKirtanCallAt,e.settings.soundEnabled,r]);let h=l.useMemo(()=>mn(e,e.currentStageIndex),[e]),g=h.type===`kirtan`?h.kirtan:e.kirtans[0]??{id:`k-1`,number:1,phrase:`Kirtan 1`,fullTitle:`Kirtan 1`,description:``,notes:``,played:!1,playedOrder:null,playedAt:null},_=h.type===`activity`?h.activity:e.activities[0]??{id:`a-0`,number:0,title:`No Activity`,instructions:``,durationSeconds:300},v=_n(e.activityTimer,t),y=vn(e.eventClock,t),b=Math.max(0,e.eventClock.totalDurationMs-y),ee=e.activityTimer.totalMs>0?Math.max(0,Math.min(1,v/e.activityTimer.totalMs)):0,x=s.mode===`activity`&&e.activityTimer.running&&v<=6e4&&v>0,S=s.mode===`activity`&&v===0;l.useEffect(()=>{s.mode===`activity`?(x&&!i.current&&e.settings.soundEnabled&&!r&&En(),i.current=x,e.activityTimer.running&&v===0&&!a.current&&e.settings.soundEnabled&&!r&&er(),a.current=v===0):(i.current=!1,a.current=!1)},[s.mode,x,v,e.activityTimer.running,e.settings.soundEnabled,r]);let C=l.useMemo(()=>[...e.teams].sort((e,t)=>t.score-e.score),[e.teams]),te=l.useMemo(()=>{let e={},t=1;return C.forEach((n,r)=>{r>0&&n.score<C[r-1].score&&(t=r+1),e[n.id]=t}),e},[C]),w=e.kirtans.filter(e=>e.played).length;return A.jsxs(`div`,{className:`stage-bg min-h-screen lg:h-screen lg:overflow-hidden w-full text-[#FBF6EC] flex flex-col justify-between select-none relative`,onClick:()=>Cn(),children:[A.jsx(ni,{enabled:s.showParticles,showMandala:!0}),A.jsx(ti,{opacity:.13}),s.mode!==`leaderboard`&&A.jsx(`img`,{src:`/left-murti.jpg`,alt:`Left sacred murti`,className:`hidden lg:block fixed pointer-events-none select-none z-20`,style:{left:`0.5vw`,bottom:`1vh`,width:`21vw`,maxWidth:`380px`,height:`auto`,maxHeight:`92vh`,objectFit:`contain`,objectPosition:`bottom center`,mixBlendMode:`lighten`,filter:`brightness(1.03) contrast(1.05)`}}),s.mode!==`leaderboard`&&A.jsx(`img`,{src:`/right-murti.jpg`,alt:`Right sacred murti`,className:`hidden lg:block fixed pointer-events-none select-none z-20`,style:{right:`0.5vw`,bottom:`1vh`,width:`21vw`,maxWidth:`380px`,height:`auto`,maxHeight:`92vh`,objectFit:`contain`,objectPosition:`bottom center`,mixBlendMode:`lighten`,filter:`brightness(1.03) contrast(1.05)`}}),s.announcementEnabled&&s.announcementText.trim()&&A.jsx(`div`,{className:`relative z-10 bg-gradient-to-r from-[#FF7A00] via-[#D99B00] to-[#9B1B30] text-white px-6 py-2 shadow-lg border-b border-amber-300/40`,children:A.jsxs(`div`,{className:`max-w-[1600px] mx-auto flex items-center justify-center gap-3 text-sm md:text-lg font-bold tracking-wide text-center`,children:[A.jsx(tt,{className:`w-4 h-4 md:w-5 md:h-5 text-amber-100 shrink-0`}),A.jsx(`span`,{children:s.announcementText})]})}),A.jsxs(`main`,{className:`relative z-10 flex-1 min-h-0 flex flex-col justify-center gap-4 w-full mx-auto`,style:s.mode===`leaderboard`?{padding:`8px 18px`,maxWidth:`100%`}:{padding:`16px clamp(20px, 22.5vw, 405px)`,maxWidth:`100%`},children:[s.mode===`welcome`&&A.jsxs(`section`,{className:`temple-glass gold-ring text-center py-12 md:py-16 px-8 rounded-3xl animate-float-in`,children:[A.jsxs(`div`,{className:`inline-flex items-center gap-2 px-5 py-1.5 rounded-full bg-amber-400/15 border border-amber-300/45 text-[#F5C542] text-sm font-bold uppercase tracking-[0.28em] mb-6`,children:[A.jsx(Ct,{className:`w-4 h-4`}),A.jsx(`span`,{children:`Jai Swaminarayan`}),A.jsx(Ct,{className:`w-4 h-4`})]}),A.jsx(`h2`,{className:`font-display text-5xl sm:text-6xl md:text-7xl xl:text-8xl font-bold text-[#FBF6EC] leading-tight drop-shadow-lg`,children:e.settings.eventTitle})]}),s.mode===`goodbye`&&A.jsxs(`section`,{className:`temple-glass gold-ring text-center py-12 md:py-16 px-8 rounded-3xl animate-float-in`,children:[A.jsxs(`div`,{className:`inline-flex items-center gap-2 px-5 py-1.5 rounded-full bg-amber-400/15 border border-amber-300/45 text-[#F5C542] text-sm font-bold uppercase tracking-[0.28em] mb-6`,children:[A.jsx(Ct,{className:`w-4 h-4`}),A.jsx(`span`,{children:`Jai Swaminarayan`}),A.jsx(Ct,{className:`w-4 h-4`})]}),A.jsx(`h2`,{className:`font-display text-5xl sm:text-6xl md:text-7xl xl:text-8xl font-bold text-[#FBF6EC] leading-tight drop-shadow-lg`,children:`Thank You`}),A.jsx(`p`,{className:`mt-4 text-xl sm:text-2xl md:text-3xl text-amber-200/90 font-semibold`,children:e.settings.eventTitle})]}),s.mode===`custom`&&A.jsxs(`section`,{className:`temple-glass gold-ring text-center py-14 md:py-20 px-8 rounded-3xl animate-float-in`,children:[A.jsxs(`div`,{className:`inline-flex items-center gap-2 px-5 py-1.5 rounded-full bg-orange-500/20 border border-orange-300/55 text-orange-200 text-sm font-bold uppercase tracking-[0.24em] mb-5`,children:[A.jsx(Ct,{className:`w-4 h-4`}),A.jsx(`span`,{children:`Sabha Announcement`})]}),A.jsx(`h2`,{className:`font-display text-5xl sm:text-6xl md:text-7xl font-bold text-[#FBF6EC] leading-tight`,children:s.customTitle||`Short Break`}),A.jsx(`p`,{className:`mt-6 text-2xl md:text-3xl text-amber-100/90 max-w-3xl mx-auto leading-relaxed`,children:s.customMessage})]}),s.mode===`graph`&&A.jsx(`div`,{className:`animate-float-in`,children:A.jsx(ei,{state:e,graphMode:s.graphMode,size:`large`,showControls:!1,hideValues:!0,title:s.graphMode===`bar`?`Live 3D Team Standings`:`Team Journey — All Kirtan Rounds`})}),s.mode===`leaderboard`&&A.jsx(DivineJourneyLeaderboard,{state:e,soundEnabled:e.settings.soundEnabled,isPreview:r}),s.mode===`kirtan`&&A.jsxs(`div`,{className:`flex-1 min-h-0 flex flex-col justify-center gap-4 w-full`,children:[s.showStageCard&&A.jsxs(`section`,{className:`w-full temple-glass gold-ring rounded-3xl p-8 md:p-14 flex flex-col justify-center items-center text-center relative overflow-hidden animate-float-in`,style:{minHeight:`54vh`,maxWidth:`100%`},children:[A.jsx(`div`,{className:`inline-flex items-center gap-2 px-6 py-2 rounded-full text-xs md:text-base font-bold uppercase tracking-[0.22em] mb-6 border`,style:{backgroundColor:g.played?`rgba(245, 197, 66, 0.2)`:`rgba(255, 122, 0, 0.16)`,borderColor:g.played?`rgba(245, 197, 66, 0.85)`:`rgba(255, 162, 76, 0.55)`,color:g.played?`#F5C542`:`#FFE4C4`},children:g.played?A.jsxs(A.Fragment,{children:[A.jsx(ae,{className:`w-4 h-4 stroke-[3]`}),A.jsx(`span`,{children:`Ticked On Board`})]}):A.jsxs(A.Fragment,{children:[A.jsx(me,{className:`w-4 h-4`}),A.jsxs(`span`,{children:[`Kirtan `,g.number]})]})}),A.jsx(`p`,{className:`text-[#F5C542]/80 uppercase tracking-[0.3em] text-xs md:text-base font-semibold mb-3`,children:`Match On Your Physical Ticket`}),A.jsx(`h2`,{className:`font-display font-bold text-[#FBF6EC] leading-[1.08] tracking-tight drop-shadow-lg my-2`,style:{fontSize:`clamp(42px, 6vw, 88px)`},children:g.phrase}),g.fullTitle&&g.fullTitle.toLowerCase()!==g.phrase.toLowerCase()&&A.jsxs(`p`,{className:`mt-4 text-lg md:text-2xl text-amber-200/85 font-medium italic`,children:[`“`,g.fullTitle,`”`]}),g.description&&g.description.trim()&&A.jsx(`div`,{className:`mt-6 w-full max-h-[34vh] overflow-y-auto px-6 py-4 rounded-2xl bg-black/30 border border-amber-300/20 text-amber-50/95 text-base sm:text-lg md:text-2xl leading-relaxed whitespace-pre-line font-medium`,children:g.description})]},`kirtan-${g.id}`),s.showScoreGraph&&A.jsx(ei,{state:e,graphMode:s.graphMode,size:`compact`,showControls:!1,hideValues:!0})]}),s.mode===`activity`&&A.jsxs(`div`,{className:`flex-1 min-h-0 flex flex-col justify-center gap-4`,children:[(s.showStageCard||s.showTimer)&&A.jsxs(`div`,{className:`grid grid-cols-1 lg:grid-cols-12 gap-6 items-center animate-float-in`,children:[s.showStageCard&&A.jsxs(`section`,{className:`${s.showTimer?`lg:col-span-7`:`lg:col-span-12`} temple-glass rounded-3xl p-8 md:p-11 flex flex-col justify-center`,style:{borderColor:`rgba(255,122,0,0.4)`},children:[A.jsx(`h2`,{className:`font-display text-4xl sm:text-5xl md:text-6xl font-bold text-[#FBF6EC] leading-tight`,children:_.title}),A.jsx(`p`,{className:`mt-5 text-lg md:text-2xl xl:text-3xl text-amber-100/90 leading-relaxed`,children:_.instructions})]}),s.showTimer&&A.jsx(`section`,{className:`${s.showStageCard?`lg:col-span-5`:`lg:col-span-12`} perspective-1200 flex items-center justify-center`,children:A.jsxs(`div`,{className:`temple-glass rounded-3xl p-7 md:p-9 w-full max-w-md flex flex-col items-center justify-center text-center border-2 transition-all duration-300 ${S?`animate-alert-flash border-red-400`:x?`border-[#FF7A00] animate-pulse-glow`:`gold-ring border-amber-300/45`}`,style:{transform:`rotateX(8deg)`},children:[A.jsx(`div`,{className:`text-xs uppercase tracking-[0.28em] font-bold mb-2 text-[#F5C542]`,children:S?`TIME'S UP!`:x?`FINAL MINUTE!`:e.activityTimer.running?`Time Remaining`:`Ready`}),A.jsxs(`div`,{className:`relative w-56 h-56 md:w-64 md:h-64 flex items-center justify-center`,children:[A.jsxs(`svg`,{className:`w-full h-full -rotate-90`,viewBox:`0 0 220 220`,children:[A.jsx(`defs`,{children:A.jsxs(`filter`,{id:`timerGlow`,x:`-20%`,y:`-20%`,width:`140%`,height:`140%`,children:[A.jsx(`feGaussianBlur`,{stdDeviation:`4`,result:`blur`}),A.jsxs(`feMerge`,{children:[A.jsx(`feMergeNode`,{in:`blur`}),A.jsx(`feMergeNode`,{in:`SourceGraphic`})]})]})}),A.jsx(`circle`,{cx:`110`,cy:`110`,r:`84`,fill:`none`,stroke:`rgba(245,197,66,0.12)`,strokeWidth:`2`}),A.jsx(`circle`,{cx:`110`,cy:`110`,r:`96`,fill:`none`,stroke:`rgba(255,255,255,0.1)`,strokeWidth:`12`}),A.jsx(`circle`,{cx:`110`,cy:`110`,r:`96`,fill:`none`,stroke:S?`#F87171`:x?`#FF7A00`:`#F5C542`,strokeWidth:`12`,strokeLinecap:`round`,filter:`url(#timerGlow)`,strokeDasharray:2*Math.PI*96,strokeDashoffset:2*Math.PI*96*(1-ee),style:{transition:`stroke-dashoffset 0.15s linear`}})]}),A.jsxs(`div`,{className:`absolute inset-0 flex flex-col items-center justify-center`,children:[A.jsx(`span`,{className:`tabular-nums font-bold tracking-tight text-5xl md:text-6xl drop-shadow ${S?`text-red-200`:x?`text-orange-300`:`text-[#FBF6EC]`}`,children:yn(v)}),A.jsx(`span`,{className:`mt-1.5 text-[10px] uppercase tracking-[0.24em] text-amber-200/70 font-semibold`,children:S?`Complete`:e.activityTimer.running?`Live`:`Paused`})]})]})]})})]},`activity-${_.id}`),s.showScoreGraph&&A.jsx(ei,{state:e,graphMode:s.graphMode,size:`compact`,showControls:!1,hideValues:!0})]})]}),u===`cover`&&A.jsxs(`div`,{className:`fixed inset-0 z-30 stage-bg flex items-center justify-center overflow-hidden`,children:[A.jsx(ti,{opacity:.14,absolute:!0,zClass:`z-[2]`,pad:`p-8`}),c?A.jsx(`img`,{src:c,alt:e.settings.eventTitle,className:`w-full h-full object-cover`}):A.jsxs(A.Fragment,{children:[A.jsx(ni,{enabled:s.showParticles,showMandala:!0}),A.jsx(`img`,{src:`/left-murti.jpg`,alt:`Left sacred murti`,className:`hidden lg:block fixed pointer-events-none select-none`,style:{left:`0.5vw`,bottom:`1vh`,width:`21vw`,maxWidth:`380px`,height:`auto`,maxHeight:`92vh`,objectFit:`contain`,objectPosition:`bottom center`,mixBlendMode:`lighten`,filter:`brightness(1.03) contrast(1.05)`}}),A.jsx(`img`,{src:`/right-murti.jpg`,alt:`Right sacred murti`,className:`hidden lg:block fixed pointer-events-none select-none`,style:{right:`0.5vw`,bottom:`1vh`,width:`21vw`,maxWidth:`380px`,height:`auto`,maxHeight:`92vh`,objectFit:`contain`,objectPosition:`bottom center`,mixBlendMode:`lighten`,filter:`brightness(1.03) contrast(1.05)`}}),A.jsxs(`div`,{className:`relative z-10 text-center w-full animate-float-in`,style:{padding:`0 clamp(24px, 22.5vw, 405px)`},children:[A.jsxs(`div`,{className:`inline-flex items-center gap-2.5 px-6 py-2 rounded-full bg-amber-400/15 border border-amber-300/45 text-[#F5C542] text-sm font-bold uppercase tracking-[0.28em] mb-6 whitespace-nowrap`,children:[A.jsx(Ct,{className:`w-4 h-4 shrink-0`}),A.jsx(`span`,{children:`Jai Swaminarayan`}),A.jsx(Ct,{className:`w-4 h-4 shrink-0`})]}),A.jsx(`h2`,{className:`font-display text-5xl sm:text-6xl lg:text-7xl xl:text-[5.2rem] font-bold text-[#FBF6EC] drop-shadow-2xl leading-[1.08] tracking-tight`,children:e.settings.eventTitle}),A.jsx(`p`,{className:`mt-5 text-lg sm:text-xl lg:text-2xl text-amber-200/90 font-normal`,children:e.settings.eventSubtitle})]})]})]}),u===`live`&&s.autoShowStageImages!==!1&&((s.mode===`welcome`&&s.stageImageMap?.welcome)?A.jsx(StagePreloadedImage,{stageIndex:`welcome`,updatedAt:s.stageImageMap.welcome,fit:s.customImageFit}):(s.mode===`goodbye`&&s.stageImageMap?.goodbye)?A.jsx(StagePreloadedImage,{stageIndex:`goodbye`,updatedAt:s.stageImageMap.goodbye,fit:s.customImageFit}):(s.mode===`kirtan`||s.mode===`activity`)&&s.stageImageMap?.[e.currentStageIndex]?A.jsx(StagePreloadedImage,{stageIndex:e.currentStageIndex,updatedAt:s.stageImageMap[e.currentStageIndex],fit:s.customImageFit}):null),A.jsx(ri,{closed:f,eventTitle:e.settings.eventTitle,eventSubtitle:e.settings.eventSubtitle})]})}function ai({state:e,teamId:t,onSubmitCount:n,onLogout:r}){let i=e.teams.find(e=>e.id===t)??e.teams[0],a=l.useMemo(()=>mn(e,e.currentStageIndex),[e]),o=e.kirtans.filter(e=>e.played).length,[s,c]=l.useState({}),[u,d]=l.useState(null),[f,p]=l.useState(null),m=l.useMemo(()=>[...e.teams].sort((e,t)=>t.score-e.score),[e.teams]),h=l.useMemo(()=>{let e=m.findIndex(e=>e.id===i.id);return e>=0?e+1:1},[m,i.id]),g=l.useMemo(()=>e.kirtans.filter(e=>e.played).sort((e,t)=>(t.playedAt??0)-(e.playedAt??0)),[e.kirtans])[0]??null,_=t=>{let r=e.kirtanCounts?.[t]?.[i.id],a=s[t]??(r===void 0?``:String(r)),o=Number(a);!a.trim()||!Number.isFinite(o)||o<0||(n(t,i.id,Math.round(o)),p(t),window.setTimeout(()=>{p(e=>e===t?null:e)},3e3))};return A.jsxs(`div`,{className:`min-h-screen text-[#2D1D14] relative`,style:{background:`linear-gradient(180deg, #FBF6EC 0%, #F4EBDC 50%, #F8F1E4 100%)`},children:[A.jsx(`img`,{src:`/mandir-logo.jpg`,alt:``,"aria-hidden":`true`,className:`fixed inset-0 w-screen h-screen object-contain p-4 pointer-events-none select-none z-0 opacity-[0.08]`,style:{mixBlendMode:`multiply`}}),A.jsx(`header`,{className:`sticky top-0 z-30 bg-[#FFFBF2]/95 backdrop-blur-md border-b border-[#E5D3B3] shadow-sm`,children:A.jsxs(`div`,{className:`max-w-5xl mx-auto px-4 md:px-6 py-3 flex flex-wrap items-center justify-between gap-3`,children:[A.jsxs(`div`,{className:`flex items-center gap-3`,children:[A.jsx(`span`,{className:`w-10 h-10 rounded-xl flex items-center justify-center text-white shadow font-extrabold`,style:{backgroundColor:i.color},children:A.jsx(ln,{className:`w-5 h-5`})}),A.jsxs(`div`,{className:`leading-tight`,children:[A.jsx(`div`,{className:`font-display text-lg md:text-xl font-bold text-[#3B1710]`,children:i.name}),A.jsx(`div`,{className:`text-[10px] font-bold uppercase tracking-[0.2em] text-[#9A7440]`,children:`Team Leader Portal • Report Group Count`})]})]}),A.jsxs(`div`,{className:`flex items-center gap-3`,children:[A.jsxs(`div`,{className:`px-3.5 py-1.5 rounded-xl bg-[#FAF2E1] border border-[#E2CFAF] text-xs font-extrabold text-[#3B1710]`,children:[`Rank #`,h,` • `,A.jsxs(`span`,{style:{color:i.color},children:[i.score,` pts`]})]}),A.jsxs(`button`,{onClick:r,className:`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-red-50 border border-[#DECBA8] text-xs font-bold text-[#741120] transition cursor-pointer`,children:[A.jsx(O,{className:`w-3.5 h-3.5`}),A.jsx(`span`,{children:`Sign Out`})]})]})]})}),A.jsxs(`main`,{className:`relative z-10 max-w-5xl mx-auto px-4 md:px-6 py-6 space-y-5`,children:[A.jsxs(`section`,{className:`bg-[#FFFDF8] rounded-2xl border border-[#E4D3B4] shadow-sm p-5`,children:[A.jsxs(`div`,{className:`text-[11px] font-extrabold uppercase tracking-[0.2em] text-[#9A7440] mb-1`,children:[`Now On Stage • Stage `,e.currentStageIndex+1,` of 17`]}),A.jsx(`h2`,{className:`font-display text-2xl md:text-3xl font-bold text-[#3B1710]`,children:a.type===`kirtan`?`Kirtan ${a.itemNumber}: ${a.kirtan.phrase}`:`Activity ${a.itemNumber}: ${a.activity.title}`}),a.type===`kirtan`&&a.kirtan.description?.trim()&&A.jsx(`div`,{className:`mt-3 p-3.5 rounded-xl bg-[#FFFBF2] border border-[#E8D7B8] text-sm text-[#3B1710] leading-relaxed whitespace-pre-line`,children:a.kirtan.description}),a.type===`activity`&&A.jsx(`p`,{className:`mt-2 text-sm text-[#6A4E33]`,children:a.activity.instructions})]}),g&&(()=>{let t=(u?e.kirtans.find(e=>e.id===u&&e.played):null)??g,n=e.kirtanCounts?.[t.id]?.[i.id],r=s[t.id]??(n===void 0?``:String(n)),a=f===t.id;return A.jsxs(`section`,{className:`rounded-2xl border-2 p-5 shadow-md space-y-3`,style:{background:`linear-gradient(135deg, #FFF7E0 0%, #FFFDF8 100%)`,borderColor:n===void 0?`#D4A244`:`#2F855A`},children:[A.jsxs(`div`,{className:`flex flex-wrap items-center justify-between gap-2`,children:[A.jsxs(`div`,{children:[A.jsxs(`div`,{className:`inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#9A6F20]`,children:[A.jsx(ae,{className:`w-3.5 h-3.5 stroke-[3]`}),A.jsxs(`span`,{children:[`Kirtan `,t.number,` Played & Ended`]})]}),A.jsxs(`h3`,{className:`font-display text-lg md:text-xl font-bold text-[#3B1710] mt-0.5`,children:[`Type the number of participants who have “`,t.phrase,`” in your group`]})]}),n!==void 0&&A.jsxs(`span`,{className:`inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-800 text-xs font-extrabold`,children:[A.jsx(ae,{className:`w-3.5 h-3.5 stroke-[3]`}),A.jsxs(`span`,{children:[`Sent to Admin: `,n]})]})]}),A.jsxs(`div`,{className:`flex flex-wrap items-center gap-3`,children:[A.jsx(`input`,{type:`number`,min:0,inputMode:`numeric`,value:r,onChange:e=>c(n=>({...n,[t.id]:e.target.value})),onKeyDown:e=>{e.key===`Enter`&&_(t.id)},placeholder:`Enter number of participants...`,className:`flex-1 min-w-[200px] px-4 py-3 rounded-xl border-2 border-[#D4A244] bg-white text-lg font-extrabold text-[#3B1710] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#D4A244]`}),A.jsxs(`button`,{onClick:()=>_(t.id),className:`inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-gradient-to-b from-[#2F855A] to-[#1F6A44] hover:opacity-95 text-white text-sm font-extrabold uppercase tracking-wider shadow-md cursor-pointer transition`,children:[A.jsx(_t,{className:`w-4 h-4`}),A.jsx(`span`,{children:n===void 0?`Send to Admin`:`Update Count`})]})]}),a&&A.jsx(`div`,{className:`text-xs font-bold text-emerald-700`,children:`✓ Participant count sent to the Admin Console successfully!`})]})})(),A.jsxs(`div`,{className:`grid grid-cols-1 md:grid-cols-12 gap-5`,children:[A.jsxs(`section`,{className:`md:col-span-7 bg-[#FFFDF8] rounded-2xl border border-[#E4D3B4] shadow-sm p-5`,children:[A.jsxs(`div`,{className:`flex items-center justify-between mb-3`,children:[A.jsxs(`div`,{className:`flex items-center gap-2`,children:[A.jsx(me,{className:`w-4 h-4 text-[#B6842D]`}),A.jsx(`h3`,{className:`text-sm font-extrabold uppercase tracking-[0.14em] text-[#3B1710]`,children:`9-Kirtan Tick-Off Board`})]}),A.jsxs(`span`,{className:`text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#F5ECD9] text-[#6E4E16]`,children:[o,` / 9 Ticked`]})]}),A.jsx(`div`,{className:`grid grid-cols-3 gap-2.5`,children:e.kirtans.map(t=>{let n=function(e,t,n){return e[t]?.[n]??0}(e.stageScores,(t.number-1)*2,i.id),r=e.kirtanCounts?.[t.id]?.[i.id];return A.jsxs(`div`,{className:`rounded-xl p-3 border text-center flex flex-col justify-between min-h-[104px] ${t.played?`bg-gradient-to-b from-[#FDF3D7] to-[#F7E8C2] border-[#D4A244]`:`bg-white border-[#EAE0CE]`}`,children:[A.jsxs(`div`,{className:`text-[11px] font-bold text-[#3B1710] leading-snug`,children:[t.number,`. `,t.phrase]}),A.jsx(`div`,{className:`mt-2 flex flex-col items-center gap-1`,children:t.played?A.jsxs(A.Fragment,{children:[A.jsxs(`span`,{className:`inline-flex items-center gap-1 text-[10px] font-extrabold text-[#6E4E16]`,children:[A.jsx(ae,{className:`w-3.5 h-3.5 text-[#C4922B] stroke-[3]`}),`PLAYED`]}),A.jsx(`button`,{onClick:()=>d(t.id),className:`mt-0.5 w-full py-1 px-2 rounded-lg text-[9px] font-extrabold uppercase tracking-wider border cursor-pointer transition ${r===void 0?`bg-[#C89B3C] hover:bg-[#B28327] border-[#A87D23] text-white`:`bg-emerald-100 border-emerald-300 text-emerald-800`}`,children:r===void 0?`Enter Count`:`Sent: ${r} (Edit)`})]}):A.jsx(`span`,{className:`text-[10px] font-semibold text-[#A38C6B]`,children:`Upcoming`})}),n!==0&&A.jsxs(`div`,{className:`mt-1 text-[10px] font-extrabold tabular-nums`,style:{color:i.color},children:[n>0?`+${n}`:n,` pts`]})]},t.id)})})]}),A.jsxs(`section`,{className:`md:col-span-5 bg-[#FFFDF8] rounded-2xl border border-[#E4D3B4] shadow-sm p-5 space-y-2.5`,children:[A.jsx(`h3`,{className:`text-sm font-extrabold uppercase tracking-[0.14em] text-[#3B1710] mb-3`,children:`Live Team Standings`}),m.map((e,t)=>A.jsxs(`div`,{className:`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border ${e.id===i.id?`bg-[#FFF6DF] border-[#D4A244] shadow-sm`:`bg-white border-[#EAE0CE]`}`,children:[A.jsxs(`div`,{className:`flex items-center gap-2.5 min-w-0`,children:[A.jsxs(`span`,{className:`text-xs font-extrabold text-[#8B7355] w-5`,children:[`#`,t+1]}),A.jsx(`span`,{className:`w-3 h-3 rounded-full shrink-0`,style:{backgroundColor:e.color}}),A.jsxs(`span`,{className:`text-sm font-bold text-[#3B1710] truncate`,children:[e.name,e.id===i.id&&A.jsx(`span`,{className:`ml-1.5 text-[10px] font-extrabold text-[#9A7440]`,children:`(You)`})]})]}),A.jsx(`span`,{className:`tabular-nums text-base font-extrabold shrink-0`,style:{color:e.color},children:e.score})]},e.id)),A.jsx(`p`,{className:`pt-3 text-[11px] text-[#8B7355] text-center border-t border-[#EFE3CE]`,children:`Note: Only the Admin can edit scores, settings, or change passwords.`})]})]})]})]})}var oi=`kirtan_housie_auth_session_v1`;function si(){if(typeof window>`u`)return null;try{let e=window.localStorage.getItem(oi);if(!e)return null;let t=JSON.parse(e);return t&&(t.role===`admin`||t.role===`leader`)?t:null}catch{return null}}function ci(){let[e,t]=l.useState(si);return{session:e,loginAsAdmin:l.useCallback(()=>{let e={role:`admin`,loggedInAt:Date.now()};t(e);try{window.localStorage.setItem(oi,JSON.stringify(e))}catch{}},[]),loginAsLeader:l.useCallback(e=>{let n={role:`leader`,teamId:e,loggedInAt:Date.now()};t(n);try{window.localStorage.setItem(oi,JSON.stringify(n))}catch{}},[]),logout:l.useCallback(()=>{t(null);try{window.localStorage.removeItem(oi)}catch{}},[])}}function li(){if(typeof window>`u`)return lr();try{let e=window.localStorage.getItem(ir);if(!e)return lr();let t=JSON.parse(e);if(!t||!Array.isArray(t.teams)||!Array.isArray(t.kirtans)||!Array.isArray(t.activities)||!t.screenControl||!t.stageScores)return lr();let n=lr();return{...n,...t,settings:{...n.settings,...t.settings??{},eventTitle:t.settings?.eventTitle&&t.settings.eventTitle.trim().toLowerCase()!==`kirtan housie sabha`?t.settings.eventTitle:`Kirtan Yuva Sabha`},kirtans:t.kirtans.map(e=>({...e,description:e.description??``})),screenControl:{...n.screenControl,...t.screenControl,autoShowStageImages:t.screenControl?.autoShowStageImages!==!1,stageImageMap:t.screenControl?.stageImageMap&&typeof t.screenControl.stageImageMap==`object`?t.screenControl.stageImageMap:{}},auth:{adminPassword:t.auth?.adminPassword||n.auth.adminPassword,teamPasswords:{...n.auth.teamPasswords,...t.auth?.teamPasswords??{}}},coverPhotoUpdatedAt:t.coverPhotoUpdatedAt??null,kirtanRunningId:t.kirtanRunningId??null,kirtanCounts:t.kirtanCounts??{}}}catch{return lr()}}function ui(e,t){let sch=dynSchedule(e),n=Math.max(0,Math.min(Math.max(0,sch.length-1),t)),en=sch[n],r=!en||en.type===`kirtan`,i=e.activityTimer;if(r)i={...e.activityTimer,running:!1,startedAt:null,remainingMsAtStart:_n(e.activityTimer,Date.now())};else{let t=(en.item?.durationSeconds??300)*1e3;i={running:!1,startedAt:null,remainingMsAtStart:t,totalMs:t,alertOneMinPlayedFor:null,alertZeroPlayedFor:null}}let a=e.screenControl.mode===`kirtan`||e.screenControl.mode===`activity`;return{...e,currentStageIndex:n,activityTimer:i,screenControl:a?{...e.screenControl,mode:r?`kirtan`:`activity`}:e.screenControl}}function di(){
