@@ -1115,7 +1115,7 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
     A.jsx(`div`,{className:`fr-status-pill`,children:racing?`Live Race...`:curWorld.name}),
 
     /* ONE SINGLE 16:9 FRAME: 4 Portals above + 4 Parallel Curly Team Lines below */
-    A.jsx(`section`,{className:`fr-stage`,onClick:runRace,title:`Click anywhere to replay the 4-team race with a new mischief animation!`,children:A.jsxs(`div`,{className:`fr-canvas zoom-${revealLvl}`,children:[
+    A.jsx(`section`,{className:`fr-stage`,onClick:runRace,title:`Click anywhere to replay the 4-team race with a new mischief animation!`,children:A.jsxs(`div`,{className:`fr-canvas`,children:[
       A.jsxs(`svg`,{className:`fr-svg`,viewBox:`0 0 1000 562.5`,preserveAspectRatio:`none`,"aria-hidden":`true`,children:[
         /* Top subtle curved road linking the 4 portals */
         FR_TOP_SEGS.map((d,i)=>A.jsx(`path`,{d,className:`fr-top-track`,style:{opacity:revealLvl>i+1?1:0}},`tt-${i}`)),
