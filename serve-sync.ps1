@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Root = "",
     [int]$Port = 4173,
     [string]$DataDir = ""
@@ -217,8 +217,21 @@ $workerScript = {
             } finally {
                 [System.Threading.Monitor]::Exit($shared.Lock)
             }
+            $liveIp = $shared.LanIp
+            try {
+                $allIps = [System.Net.Dns]::GetHostAddresses([System.Net.Dns]::GetHostName()) |
+                    Where-Object {
+                        $_.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork -and
+                        -not [System.Net.IPAddress]::IsLoopback($_) -and
+                        -not $_.IPAddressToString.StartsWith("169.254.")
+                    } | Select-Object -ExpandProperty IPAddressToString
+                $pref = $allIps | Where-Object { $_ -like "192.168.*" -or $_ -like "10.*" -or $_ -like "172.*" } | Select-Object -First 1
+                if ($pref) { $liveIp = $pref }
+                elseif ($allIps) { $liveIp = ($allIps | Select-Object -First 1) }
+                $shared.LanIp = $liveIp
+            } catch {}
             $ts = [int64]([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())
-            $infoJson = "{`"ok`":true,`"lanIp`":`"$($shared.LanIp)`",`"port`":$($shared.Port),`"rev`":$revNow,`"mediaSeq`":$mediaSeq,`"serverTime`":$ts}"
+            $infoJson = "{`"ok`":true,`"lanIp`":`"$liveIp`",`"port`":$($shared.Port),`"rev`":$revNow,`"mediaSeq`":$mediaSeq,`"serverTime`":$ts}"
             Send-Json $stream 200 "OK" $infoJson $headOnly
             return
         }
