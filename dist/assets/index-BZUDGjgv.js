@@ -922,25 +922,28 @@ function frSmooth(x){
   let u=Math.max(0,Math.min(1,x));
   return u*u*u*(u*(u*6-15)+10)
 }
-function frMischiefPos(t,target,seed,idx){
+function frMischiefPos(t,target,seed,idx,capU){
   if(t<=0)return 0;
   if(t>=0.999)return target;
   if(target<=0)return 0;
   let ph1=((seed*1.37+idx*1.91)%6.283),
       ph2=((seed*2.13+idx*2.67)%6.283),
+      lim=(typeof capU==`number`&&capU>0)?capU:2.94,
+      lowMode=lim<1,
       /* Velvet smootherstep launch & feather landing (zero speed kinks!) */
       base=target*frSmooth(t*1.12),
       /* Smooth bell envelope that fades seamlessly to 0 at start & finish */
       s=Math.sin(t*Math.PI),
-      env=s*s*Math.pow(1-t,0.45)*1.45,
+      env=s*s*Math.pow(1-t,0.45)*(lowMode?1.15:1.45),
       /* Lush flowing low-frequency curves instead of twitchy jitter */
       wave=Math.sin(t*Math.PI*3+ph1)*0.62+Math.sin(t*Math.PI*5+ph2)*0.34,
-      /* Smooth Gaussian fake-out tease gliding back away from Akshardham then settling to exact truth */
+      /* Smooth Gaussian fake-out tease gliding smoothly then settling to exact truth */
       teaseWin=Math.exp(-Math.pow((t-0.64)/0.17,2)),
       teaseDir=(Math.sin(seed*2.7+idx*2.2)>=0?-0.68:0.46),
-      teaseShift=teaseDir*teaseWin*(target>=2?1.15:0.82),
-      raw=base+(wave*env*Math.max(0.62,target*0.4))+teaseShift;
-  return Math.max(0.02,Math.min(2.94,raw))
+      teaseAmp=lowMode?Math.min(0.32,Math.max(0.14,target*0.55)):(target>=2?1.15:0.82),
+      waveAmp=lowMode?Math.min(0.24,Math.max(0.12,target*0.52)):Math.max(0.62,target*0.4),
+      raw=base+(wave*env*waveAmp)+(teaseDir*teaseWin*teaseAmp);
+  return Math.max(0.02,Math.min(lim,raw))
 }
 function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
   let r=l.useMemo(()=>djNormMilestones(e.screenControl?.divineMilestones),[e.screenControl?.divineMilestones]),
@@ -1037,21 +1040,25 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
     }
     setRacing(!0);
     if(canvasRef.current){
-      let rc=canvasRef.current.getBoundingClientRect();
-      if(rc.width>0&&rc.height>0)sizeRef.current={w:rc.width,h:rc.height}
+      let cw=canvasRef.current.offsetWidth,ch=canvasRef.current.offsetHeight;
+      if(cw>0&&ch>0)sizeRef.current={w:cw,h:ch}
     }
-    let seed=(Date.now()%10000)/137+Math.random()*5,
+    let maxQualLvl=maxTarget>=3?4:maxTarget>=2?3:maxTarget>=1?2:1,
+        capU=maxQualLvl>=4?2.94:maxQualLvl-0.10,
+        seed=(Date.now()%10000)/137+Math.random()*5,
         totalMs=Math.min(3e4,Math.max(6e3,Math.round(durSec*1e3))),
         startAt=null;
     let tick=now=>{
       if(startAt===null)startAt=now;
       let el=now-startAt,
           t=Math.min(1,el/totalMs),
-          uArr=[0,1,2,3].map(i=>frMischiefPos(t,targets[i]||0,seed,i));
+          uArr=[0,1,2,3].map(i=>frMischiefPos(t,targets[i]||0,seed,i,capU));
       applyAll(uArr);
       let leadU=Math.max(...uArr),
-          liveLvl=leadU>=3?4:leadU>=2?3:leadU>=1?2:1,
-          revNow=leadU>=2.92?4:leadU>=1.94?3:leadU>=0.94?2:1;
+          rawLiveLvl=leadU>=3?4:leadU>=2?3:leadU>=1?2:1,
+          liveLvl=Math.min(maxQualLvl,rawLiveLvl),
+          liveRev=leadU>=2.92?4:leadU>=1.94?3:leadU>=0.94?2:1,
+          revNow=Math.min(maxQualLvl,liveRev);
       if(revNow>prevRevRef.current){
         prevRevRef.current=revNow;
         setRevealLvl(revNow)
@@ -1086,7 +1093,7 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
     }
   },[runKey,runRace]);
 
-  l.useEffect(()=>{let upd=()=>{if(canvasRef.current){let rc=canvasRef.current.getBoundingClientRect();if(rc.width>0&&rc.height>0)sizeRef.current={w:rc.width,h:rc.height}}};upd();window.addEventListener(`resize`,upd);return()=>{window.removeEventListener(`resize`,upd),rafRef.current&&cancelAnimationFrame(rafRef.current),bTimer.current&&window.clearTimeout(bTimer.current)}},[]);
+  l.useEffect(()=>{let upd=()=>{if(canvasRef.current){let cw=canvasRef.current.offsetWidth,ch=canvasRef.current.offsetHeight;if(cw>0&&ch>0)sizeRef.current={w:cw,h:ch}}};upd();window.addEventListener(`resize`,upd);return()=>{window.removeEventListener(`resize`,upd),rafRef.current&&cancelAnimationFrame(rafRef.current),bTimer.current&&window.clearTimeout(bTimer.current)}},[]);
 
   let curWorld=DJ_WORLDS[curLvl-1]||DJ_WORLDS[0];
 
@@ -1127,7 +1134,7 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
     A.jsx(`div`,{className:`fr-status-pill`,children:racing?`Live Race...`:curWorld.name}),
 
     /* ONE SINGLE 16:9 FRAME: 4 Portals above + 4 Parallel Curly Team Lines below */
-    A.jsx(`section`,{className:`fr-stage`,onClick:runRace,title:`Click anywhere to replay the 4-team race with a new mischief animation!`,children:A.jsxs(`div`,{ref:canvasRef,className:`fr-canvas`,children:[
+    A.jsx(`section`,{className:`fr-stage`,onClick:runRace,title:`Click anywhere to replay the 4-team race with a new mischief animation!`,children:A.jsxs(`div`,{ref:canvasRef,className:`fr-canvas fr-zoom-${revealLvl}`,children:[
       A.jsxs(`svg`,{className:`fr-svg`,viewBox:`0 0 1000 562.5`,preserveAspectRatio:`none`,"aria-hidden":`true`,children:[
         /* Top subtle curved road linking the 4 portals */
         FR_TOP_SEGS.map((d,i)=>A.jsx(`path`,{d,className:`fr-top-track`,style:{opacity:revealLvl>i+1?1:0}},`tt-${i}`)),
