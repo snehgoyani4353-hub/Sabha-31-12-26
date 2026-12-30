@@ -2817,7 +2817,7 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(175px, 14%) minmax(0, 46%) minmax(220px, 21%) minmax(200px, 19%);
+  grid-template-columns: minmax(168px, 13.5%) minmax(0, 44%) minmax(250px, 24.5%) minmax(195px, 18%);
   gap: 6px;
   overflow: hidden;
 }
@@ -3103,13 +3103,17 @@
 /* Preview & Graph */
 .stx-prev {
   width: 100%;
-  max-height: 158px;
+  aspect-ratio: 16 / 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   overflow: hidden;
   border-radius: 8px;
+  background: #120818;
 }
 .stx-bars {
   flex: 1;
-  min-height: 62px;
+  min-height: 50px;
   max-height: 130px;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -3473,7 +3477,9 @@
 .fr-portal .rm-world-name {
   font-size: clamp(9px, 1.1vw, 16px);
   line-height: 1.08;
-  padding: 0 4px;
+  padding: 0 5px;
+  overflow-wrap: break-word;
+  word-break: break-word;
 }
 
 .fr-portal.lvl-4 .rm-world-name {
