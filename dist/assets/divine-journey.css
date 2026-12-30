@@ -3304,7 +3304,15 @@
   height: 100%;
   max-width: 177.78vh;
   max-height: 56.25vw;
+  transform-origin: 0% 0%;
+  transition: transform 1550ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
 }
+
+.fr-canvas.zoom-1 { transform: translate3d(0%, -56%, 0) scale(1.82); }
+.fr-canvas.zoom-2 { transform: translate3d(0%, -29%, 0) scale(1.48); }
+.fr-canvas.zoom-3 { transform: translate3d(0%, -14%, 0) scale(1.22); }
+.fr-canvas.zoom-4 { transform: translate3d(0%, 0%, 0) scale(1); }
 
 .fr-svg {
   position: absolute;
@@ -3402,9 +3410,21 @@
 /* Compact stylish circular portal nodes sitting along upper-mid curve */
 .fr-portal {
   position: absolute;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) scale(0.72);
   z-index: 10;
   pointer-events: none;
+  opacity: 0;
+  transition: opacity 900ms cubic-bezier(0.22, 1, 0.36, 1), transform 1100ms cubic-bezier(0.22, 1.15, 0.36, 1);
+}
+
+.fr-portal.is-revealed {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.fr-top-track,
+.fr-top-dash {
+  transition: opacity 900ms ease;
 }
 
 .fr-portal .rm-bezel {

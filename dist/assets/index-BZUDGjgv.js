@@ -967,8 +967,8 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
       rafRef=l.useRef(null),
       bTimer=l.useRef(null),
       prevRunRef=l.useRef(``),
-      prevLvlRef=l.useRef(1),
-      [curLvl,setCurLvl]=l.useState(1),
+      prevLvlRef=l.useRef(1),prevRevRef=l.useRef(1),
+      [curLvl,setCurLvl]=l.useState(1),[revealLvl,setRevealLvl]=l.useState(1),
       [racing,setRacing]=l.useState(!1),
       [flashKey,setFlashKey]=l.useState(0),
       [banner,setBanner]=l.useState(null);
@@ -1021,7 +1021,7 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
     rafRef.current&&cancelAnimationFrame(rafRef.current);
     let maxTarget=Math.max(0,...targets);
     applyAll([0,0,0,0]);
-    setCurLvl(1);
+    setCurLvl(1);setRevealLvl(1);prevRevRef.current=1;
     prevLvlRef.current=1;
     if(maxTarget<=0){
       setRacing(!1);
@@ -1038,7 +1038,12 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
           uArr=[0,1,2,3].map(i=>frMischiefPos(t,targets[i]||0,seed,i));
       applyAll(uArr);
       let leadU=Math.max(...uArr),
-          liveLvl=leadU>=3?4:leadU>=2?3:leadU>=1?2:1;
+          liveLvl=leadU>=3?4:leadU>=2?3:leadU>=1?2:1,
+          revNow=leadU>=2.92?4:leadU>=1.94?3:leadU>=0.94?2:1;
+      if(revNow>prevRevRef.current){
+        prevRevRef.current=revNow;
+        setRevealLvl(revNow)
+      }
       if(liveLvl!==prevLvlRef.current){
         prevLvlRef.current=liveLvl;
         setCurLvl(liveLvl)
@@ -1051,6 +1056,7 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
             finalLvl=finalMax>=3?4:finalMax>=2?3:finalMax>=1?2:1;
         prevLvlRef.current=finalLvl;
         setCurLvl(finalLvl);
+        if(finalLvl>prevRevRef.current){prevRevRef.current=finalLvl;setRevealLvl(finalLvl)}
         setRacing(!1);
         fireLevel(finalLvl);
         rafRef.current=null
@@ -1109,11 +1115,11 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
     A.jsx(`div`,{className:`fr-status-pill`,children:racing?`Live Race...`:curWorld.name}),
 
     /* ONE SINGLE 16:9 FRAME: 4 Portals above + 4 Parallel Curly Team Lines below */
-    A.jsx(`section`,{className:`fr-stage`,onClick:runRace,title:`Click anywhere to replay the 4-team race with a new mischief animation!`,children:A.jsxs(`div`,{className:`fr-canvas`,children:[
+    A.jsx(`section`,{className:`fr-stage`,onClick:runRace,title:`Click anywhere to replay the 4-team race with a new mischief animation!`,children:A.jsxs(`div`,{className:`fr-canvas zoom-${revealLvl}`,children:[
       A.jsxs(`svg`,{className:`fr-svg`,viewBox:`0 0 1000 562.5`,preserveAspectRatio:`none`,"aria-hidden":`true`,children:[
         /* Top subtle curved road linking the 4 portals */
-        FR_TOP_SEGS.map((d,i)=>A.jsx(`path`,{d,className:`fr-top-track`},`tt-${i}`)),
-        FR_TOP_SEGS.map((d,i)=>A.jsx(`path`,{d,className:`fr-top-dash`},`td-${i}`)),
+        FR_TOP_SEGS.map((d,i)=>A.jsx(`path`,{d,className:`fr-top-track`,style:{opacity:revealLvl>i+1?1:0}},`tt-${i}`)),
+        FR_TOP_SEGS.map((d,i)=>A.jsx(`path`,{d,className:`fr-top-dash`,style:{opacity:revealLvl>i+1?1:0}},`td-${i}`)),
 
         /* 4 Parallel Subtle Dashed Guide Lanes (under the portals!) */
         FR_ALL_LANES.map((segs,ti)=>segs.map((d,si)=>A.jsxs(A.Fragment,{children:[
@@ -1134,7 +1140,7 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
             isReached=nd.level<=curLvl,
             isCurrent=nd.level===curLvl;
         return A.jsx(`div`,{
-          className:`fr-portal rm-node lvl-${nd.level} ${isReached?`is-reached`:`is-locked`} ${isCurrent?`is-current`:``} ${isReached?`is-active`:``}`,
+          className:`fr-portal rm-node lvl-${nd.level} ${nd.level<=revealLvl?`is-revealed`:``} ${isReached?`is-reached`:`is-locked`} ${isCurrent?`is-current`:``} ${isReached?`is-active`:``}`,
           style:{left:`${nd.x}%`,top:`${nd.y}%`},
           children:A.jsxs(`div`,{className:`rm-bezel`,children:[
             A.jsxs(`svg`,{className:`rm-orbit-svg`,viewBox:`0 0 200 200`,"aria-hidden":`true`,children:[
