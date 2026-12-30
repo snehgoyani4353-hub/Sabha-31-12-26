@@ -1020,12 +1020,24 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
       orbRefs=l.useRef([null,null,null,null]),canvasRef=l.useRef(null),sizeRef=l.useRef({w:1280,h:720}),
       rafRef=l.useRef(null),
       bTimer=l.useRef(null),
-      prevRunRef=l.useRef(``),
+      curURef=l.useRef((()=>{try{let raw=sessionStorage.getItem(`sabha_last_race_u`);if(raw){let a=JSON.parse(raw);if(Array.isArray(a)&&a.length===4)return a.map(v=>Math.max(0,Math.min(3,Number(v)||0)))}}catch{}return[0,0,0,0]})()),
+      prevReplayRef=l.useRef((()=>{try{let raw=sessionStorage.getItem(`sabha_last_replay_id`);return raw!==null?Number(raw):replayId}catch{}return replayId})()),
+      prevTargetsKeyRef=l.useRef(``),
       prevLvlRef=l.useRef(1),prevRevRef=l.useRef(1),
-      [curLvl,setCurLvl]=l.useState(1),[revealLvl,setRevealLvl]=l.useState(1),
+      [curLvl,setCurLvl]=l.useState(()=>{let mx=Math.max(0,...curURef.current);return mx>=3?4:mx>=2?3:mx>=1?2:1}),
+      [revealLvl,setRevealLvl]=l.useState(()=>{let mx=Math.max(0,...curURef.current);return mx>=3?4:mx>=2?3:mx>=1?2:1}),
       [racing,setRacing]=l.useState(!1),
       [flashKey,setFlashKey]=l.useState(0),
       [banner,setBanner]=l.useState(null);
+
+  let saveLastU=l.useCallback((uArr,rId)=>{
+    let clean=[0,1,2,3].map(i=>Math.max(0,Math.min(3,Number(uArr[i])||0)));
+    curURef.current=clean;
+    try{
+      sessionStorage.setItem(`sabha_last_race_u`,JSON.stringify(clean));
+      if(typeof rId==`number`)sessionStorage.setItem(`sabha_last_replay_id`,String(rId))
+    }catch{}
+  },[]);
 
   let fireLevel=l.useCallback(lvl=>{
     let w=DJ_WORLDS[lvl-1];
@@ -1075,9 +1087,100 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
     }
   },[]);
 
+  let syncCanvasSize=l.useCallback(()=>{
+    if(canvasRef.current){
+      let cw=canvasRef.current.offsetWidth,ch=canvasRef.current.offsetHeight;
+      if(cw>0&&ch>0)sizeRef.current={w:cw,h:ch}
+    }
+  },[]);
+
+  /* Smooth FORWARD-ONLY incremental animation (only reverses a team when negative points decrease its score!) */
+  let runDelta=l.useCallback(()=>{
+    rafRef.current&&cancelAnimationFrame(rafRef.current);
+    syncCanvasSize();
+    let fromU=[0,1,2,3].map(i=>Math.max(0,Math.min(3,curURef.current[i]||0))),
+        maxTarget=Math.max(0,...targets),
+        fromMax=Math.max(0,...fromU),
+        fromLvl=fromMax>=3?4:fromMax>=2?3:fromMax>=1?2:1,
+        maxQualLvl=maxTarget>=3?4:maxTarget>=2?3:maxTarget>=1?2:1,
+        diffs=[0,1,2,3].map(i=>(targets[i]||0)-fromU[i]),
+        maxAbsDiff=Math.max(...diffs.map(v=>Math.abs(v)));
+    prevLvlRef.current=fromLvl;
+    prevRevRef.current=fromLvl;
+    setCurLvl(fromLvl);
+    setRevealLvl(fromLvl);
+    applyAll(fromU);
+    if(maxAbsDiff<0.0005){
+      applyAll(targets);
+      saveLastU(targets,replayId);
+      setCurLvl(maxQualLvl);
+      setRevealLvl(maxQualLvl);
+      prevLvlRef.current=maxQualLvl;
+      prevRevRef.current=maxQualLvl;
+      setRacing(!1);
+      rafRef.current=null;
+      return
+    }
+    if(maxTarget<=0&&fromMax<=0){
+      applyAll([0,0,0,0]);
+      saveLastU([0,0,0,0],replayId);
+      setCurLvl(1);
+      setRevealLvl(1);
+      prevLvlRef.current=1;
+      prevRevRef.current=1;
+      setRacing(!1);
+      rafRef.current=null;
+      return
+    }
+    setRacing(!0);
+    let totalMs=Math.max(1500,Math.min(6800,Math.round(maxAbsDiff*8500+1200))),
+        startAt=null;
+    let tick=now=>{
+      if(startAt===null)startAt=now;
+      let el=now-startAt,
+          t=Math.min(1,el/totalMs),
+          eased=frSmooth(t),
+          /* Strictly monotonic per team: forward-only when score rises, downward ONLY if score actually decreased */
+          uArr=[0,1,2,3].map(i=>fromU[i]+diffs[i]*eased);
+      curURef.current=uArr;
+      applyAll(uArr);
+      let leadU=Math.max(...uArr),
+          rawLiveLvl=leadU>=3?4:leadU>=2?3:leadU>=1?2:1,
+          liveLvl=diffs.some(v=>v>0)?Math.min(maxQualLvl,Math.max(fromLvl,rawLiveLvl)):Math.max(maxQualLvl,rawLiveLvl),
+          liveRev=leadU>=2.92?4:leadU>=1.94?3:leadU>=0.94?2:1,
+          revNow=Math.min(maxQualLvl,liveRev);
+      if(revNow>prevRevRef.current){
+        prevRevRef.current=revNow;
+        setRevealLvl(revNow)
+      }
+      if(liveLvl!==prevLvlRef.current){
+        prevLvlRef.current=liveLvl;
+        setCurLvl(liveLvl)
+      }
+      if(el<totalMs){
+        rafRef.current=requestAnimationFrame(tick)
+      }else{
+        applyAll(targets);
+        saveLastU(targets,replayId);
+        let finalMax=Math.max(0,...targets),
+            finalLvl=finalMax>=3?4:finalMax>=2?3:finalMax>=1?2:1;
+        prevLvlRef.current=finalLvl;
+        prevRevRef.current=finalLvl;
+        setCurLvl(finalLvl);
+        setRevealLvl(finalLvl);
+        setRacing(!1);
+        if(finalLvl>fromLvl)fireLevel(finalLvl);
+        rafRef.current=null
+      }
+    };
+    rafRef.current=requestAnimationFrame(tick)
+  },[targets,replayId,applyAll,saveLastU,syncCanvasSize,fireLevel]);
+
+  /* Full dramatic replay from 0 (ONLY triggered by explicit Replay button or clicking /stage canvas) */
   let runRace=l.useCallback(()=>{
     rafRef.current&&cancelAnimationFrame(rafRef.current);
     let maxTarget=Math.max(0,...targets);
+    saveLastU([0,0,0,0],replayId);
     applyAll([0,0,0,0]);
     setCurLvl(1);setRevealLvl(1);prevRevRef.current=1;
     prevLvlRef.current=1;
@@ -1087,10 +1190,7 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
       return
     }
     setRacing(!0);
-    if(canvasRef.current){
-      let cw=canvasRef.current.offsetWidth,ch=canvasRef.current.offsetHeight;
-      if(cw>0&&ch>0)sizeRef.current={w:cw,h:ch}
-    }
+    syncCanvasSize();
     let maxQualLvl=maxTarget>=3?4:maxTarget>=2?3:maxTarget>=1?2:1,
         capU=maxQualLvl>=4?2.94:maxQualLvl-0.10,
         seed=(Date.now()%10000)/137+Math.random()*5,
@@ -1101,6 +1201,7 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
       let el=now-startAt,
           t=Math.min(1,el/totalMs),
           uArr=[0,1,2,3].map(i=>frMischiefPos(t,targets[i]||0,seed,i,capU));
+      curURef.current=uArr;
       applyAll(uArr);
       let leadU=Math.max(...uArr),
           rawLiveLvl=leadU>=3?4:leadU>=2?3:leadU>=1?2:1,
@@ -1119,33 +1220,42 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
         rafRef.current=requestAnimationFrame(tick)
       }else{
         applyAll(targets);
+        saveLastU(targets,replayId);
         let finalMax=Math.max(0,...targets),
             finalLvl=finalMax>=3?4:finalMax>=2?3:finalMax>=1?2:1;
         prevLvlRef.current=finalLvl;
+        prevRevRef.current=finalLvl;
         setCurLvl(finalLvl);
-        if(finalLvl>prevRevRef.current){prevRevRef.current=finalLvl;setRevealLvl(finalLvl)}
+        setRevealLvl(finalLvl);
         setRacing(!1);
         fireLevel(finalLvl);
         rafRef.current=null
       }
     };
     rafRef.current=requestAnimationFrame(tick)
-  },[targets,durSec,applyAll,fireLevel]);
+  },[targets,replayId,durSec,applyAll,saveLastU,syncCanvasSize,fireLevel]);
 
-  let runKey=`${replayId}-${targets.map(v=>v.toFixed(3)).join(`|`)}-${durSec}`;
+  let targetsKey=targets.map(v=>v.toFixed(4)).join(`|`);
   l.useEffect(()=>{
-    if(prevRunRef.current!==runKey){
-      prevRunRef.current=runKey;
+    let replayChanged=replayId!==prevReplayRef.current;
+    if(replayChanged){
+      prevReplayRef.current=replayId;
+      prevTargetsKeyRef.current=targetsKey;
       let id=requestAnimationFrame(()=>runRace());
       return()=>cancelAnimationFrame(id)
     }
-  },[runKey,runRace]);
+    if(prevTargetsKeyRef.current!==targetsKey){
+      prevTargetsKeyRef.current=targetsKey;
+      let id=requestAnimationFrame(()=>runDelta());
+      return()=>cancelAnimationFrame(id)
+    }
+  },[replayId,targetsKey,runRace,runDelta]);
 
-  l.useEffect(()=>{let upd=()=>{if(canvasRef.current){let cw=canvasRef.current.offsetWidth,ch=canvasRef.current.offsetHeight;if(cw>0&&ch>0)sizeRef.current={w:cw,h:ch}}};upd();window.addEventListener(`resize`,upd);return()=>{window.removeEventListener(`resize`,upd),rafRef.current&&cancelAnimationFrame(rafRef.current),bTimer.current&&window.clearTimeout(bTimer.current)}},[]);
+  l.useEffect(()=>{let upd=()=>{syncCanvasSize();applyAll(curURef.current)};upd();window.addEventListener(`resize`,upd);return()=>{window.removeEventListener(`resize`,upd),rafRef.current&&cancelAnimationFrame(rafRef.current),bTimer.current&&window.clearTimeout(bTimer.current)}},[syncCanvasSize,applyAll]);
 
   let curWorld=DJ_WORLDS[curLvl-1]||DJ_WORLDS[0],curWorldName=wNames[curWorld.key]||curWorld.name;
 
-  return A.jsxs(`div`,{className:`fr-arena`,children:[
+    return A.jsxs(`div`,{className:`fr-arena`,children:[
     /* Full-screen 16:9 Divine Worlds backdrop smoothly tracking the live leader */
     A.jsxs(`div`,{className:`dj-backdrop`,"aria-hidden":`true`,children:[
       DJ_WORLDS.map(w=>A.jsx(`div`,{
