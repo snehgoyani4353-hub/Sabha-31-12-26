@@ -3333,7 +3333,8 @@
   fill: none;
   stroke: rgba(8, 4, 12, 0.45);
   stroke-width: 8;
-  stroke-linecap: round;
+  stroke-linecap: butt;
+  transition: opacity 900ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .fr-guide-dash {
@@ -3342,6 +3343,7 @@
   stroke-width: 1.6;
   stroke-linecap: round;
   stroke-dasharray: 5 10;
+  transition: opacity 900ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* GPU-fast halo without heavy per-frame SVG Gaussian blur (keeps 60-120fps silky smooth!) */
@@ -3363,7 +3365,8 @@
   fill: none;
   stroke: rgba(8, 4, 10, 0.55);
   stroke-width: 12;
-  stroke-linecap: round;
+  stroke-linecap: butt;
+  transition: opacity 900ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .fr-top-dash {
   fill: none;
@@ -3371,6 +3374,7 @@
   stroke-width: 2;
   stroke-linecap: round;
   stroke-dasharray: 8 14;
+  transition: opacity 900ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Circular starting point badge with team name's first letter */
