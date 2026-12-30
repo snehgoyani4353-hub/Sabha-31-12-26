@@ -1133,11 +1133,8 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
         FR_TOP_SEGS.map((d,i)=>A.jsx(`path`,{d,className:`fr-top-track`,style:{opacity:revealLvl>i+1?1:0}},`tt-${i}`)),
         FR_TOP_SEGS.map((d,i)=>A.jsx(`path`,{d,className:`fr-top-dash`,style:{opacity:revealLvl>i+1?1:0}},`td-${i}`)),
 
-        /* 4 Parallel Subtle Dashed Guide Lanes — cleanly cut off at the last revealed circle */
-        FR_ALL_LANES.map((segs,ti)=>segs.map((d,si)=>A.jsxs(A.Fragment,{children:[
-          A.jsx(`path`,{d,className:`fr-guide-shadow`,style:{opacity:si<revealLvl-1?1:0}}),
-          A.jsx(`path`,{d,ref:el=>{baseRefs.current[ti][si]=el},className:`fr-guide-dash`,style:{opacity:si<revealLvl-1?1:0}})
-        ]},`g-${ti}-${si}`))),
+        /* Hidden geometry paths for the 4 team lanes (kept mounted for exact orb/line math, never visible) */
+        FR_ALL_LANES.map((segs,ti)=>segs.map((d,si)=>A.jsx(`path`,{d,ref:el=>{baseRefs.current[ti][si]=el},className:`fr-guide-dash`,style:{opacity:0,stroke:`none`}},`g-${ti}-${si}`))),
 
         /* 4 Live Glowing Colored Team Lines driven atomically in RAF */
         FR_ALL_LANES.map((segs,ti)=>segs.map((d,si)=>A.jsxs(A.Fragment,{children:[
