@@ -918,24 +918,28 @@ function frTeamColor(hex,idx){
 function frInitial(name){
   return((name||`T`).replace(/^Team\s+/i,``).trim().charAt(0)||`T`).toUpperCase()
 }
+function frSmooth(x){
+  let u=Math.max(0,Math.min(1,x));
+  return u*u*u*(u*(u*6-15)+10)
+}
 function frMischiefPos(t,target,seed,idx){
   if(t<=0)return 0;
   if(t>=0.999)return target;
   if(target<=0)return 0;
   let ph1=((seed*1.37+idx*1.91)%6.283),
       ph2=((seed*2.13+idx*2.67)%6.283),
-      ph3=((seed*0.89+idx*3.41)%6.283),
-      /* Rise briskly early so teams tease near upper portals */
-      base=target*Math.min(1,t*1.22),
-      /* Full wild chaos in middle, decaying smoothly to 0 right at the end (t=1) */
-      env=Math.pow(Math.sin(t*Math.PI),1.1)*Math.pow(1-t,0.52)*1.55,
-      wave=Math.sin(t*Math.PI*5+ph1)*0.56+Math.sin(t*Math.PI*9+ph2)*0.36+Math.cos(t*Math.PI*13+ph3)*0.18,
-      /* Dramatic late fake-out: teams dart far away from Akshardham / forward close to it, then snap to truth! */
-      teaseWin=Math.exp(-Math.pow((t-0.68)/0.14,2)),
-      teaseDir=(Math.sin(seed*2.7+idx*2.2)>=0?-0.72:0.52),
-      teaseShift=teaseDir*teaseWin*(target>=2?1.2:0.9),
-      raw=base+(wave*env*Math.max(0.65,target*0.44))+teaseShift;
-  /* Keep within visible canvas [0.02..2.94] during tease; only exact target=3 reaches Akshardham at t=1! */
+      /* Velvet smootherstep launch & feather landing (zero speed kinks!) */
+      base=target*frSmooth(t*1.12),
+      /* Smooth bell envelope that fades seamlessly to 0 at start & finish */
+      s=Math.sin(t*Math.PI),
+      env=s*s*Math.pow(1-t,0.45)*1.45,
+      /* Lush flowing low-frequency curves instead of twitchy jitter */
+      wave=Math.sin(t*Math.PI*3+ph1)*0.62+Math.sin(t*Math.PI*5+ph2)*0.34,
+      /* Smooth Gaussian fake-out tease gliding back away from Akshardham then settling to exact truth */
+      teaseWin=Math.exp(-Math.pow((t-0.64)/0.17,2)),
+      teaseDir=(Math.sin(seed*2.7+idx*2.2)>=0?-0.68:0.46),
+      teaseShift=teaseDir*teaseWin*(target>=2?1.15:0.82),
+      raw=base+(wave*env*Math.max(0.62,target*0.4))+teaseShift;
   return Math.max(0.02,Math.min(2.94,raw))
 }
 function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
@@ -963,7 +967,7 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
       glowRefs=l.useRef([[],[],[],[]]),
       lineRefs=l.useRef([[],[],[],[]]),
       lensRef=l.useRef([[0,0,0],[0,0,0],[0,0,0],[0,0,0]]),
-      orbRefs=l.useRef([null,null,null,null]),
+      orbRefs=l.useRef([null,null,null,null]),canvasRef=l.useRef(null),sizeRef=l.useRef({w:1280,h:720}),
       rafRef=l.useRef(null),
       bTimer=l.useRef(null),
       prevRunRef=l.useRef(``),
@@ -999,7 +1003,7 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
             off=len*(1-p),
             gl=glowRefs.current[ti]?.[si],
             gd=lineRefs.current[ti]?.[si];
-        if(gl){gl.style.strokeDasharray=`${len}`;gl.style.strokeDashoffset=`${off}`;gl.style.opacity=p>0?`.52`:`0`}
+        if(gl){gl.style.strokeDasharray=`${len}`;gl.style.strokeDashoffset=`${off}`;gl.style.opacity=p>0?`.32`:`0`}
         if(gd){gd.style.strokeDasharray=`${len}`;gd.style.strokeDashoffset=`${off}`;gd.style.opacity=p>0?`1`:`0`}
       }
       let sIdx=u>=3?2:Math.min(2,Math.floor(u)),
@@ -1009,9 +1013,12 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
       if(orb&&pathEl&&typeof pathEl.getTotalLength==`function`){
         let len=lensRef.current[ti][sIdx]||pathEl.getTotalLength();
         lensRef.current[ti][sIdx]=len;
-        let pt=pathEl.getPointAtLength(len*localF);
-        orb.style.left=`${pt.x/10}%`;
-        orb.style.top=`${pt.y/5.625}%`;
+        let pt=pathEl.getPointAtLength(len*localF),
+            sw=sizeRef.current.w||1280,
+            sh=sizeRef.current.h||720,
+            px=(pt.x/1000)*sw,
+            py=(pt.y/562.5)*sh;
+        orb.style.transform=`translate3d(${px}px,${py}px,0) translate(-50%,-50%)`;
         orb.style.opacity=u>0.01?`1`:`0`
       }
     }
@@ -1029,10 +1036,15 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
       return
     }
     setRacing(!0);
+    if(canvasRef.current){
+      let rc=canvasRef.current.getBoundingClientRect();
+      if(rc.width>0&&rc.height>0)sizeRef.current={w:rc.width,h:rc.height}
+    }
     let seed=(Date.now()%10000)/137+Math.random()*5,
         totalMs=Math.min(3e4,Math.max(6e3,Math.round(durSec*1e3))),
-        startAt=performance.now();
+        startAt=null;
     let tick=now=>{
+      if(startAt===null)startAt=now;
       let el=now-startAt,
           t=Math.min(1,el/totalMs),
           uArr=[0,1,2,3].map(i=>frMischiefPos(t,targets[i]||0,seed,i));
@@ -1074,7 +1086,7 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
     }
   },[runKey,runRace]);
 
-  l.useEffect(()=>()=>{rafRef.current&&cancelAnimationFrame(rafRef.current),bTimer.current&&window.clearTimeout(bTimer.current)},[]);
+  l.useEffect(()=>{let upd=()=>{if(canvasRef.current){let rc=canvasRef.current.getBoundingClientRect();if(rc.width>0&&rc.height>0)sizeRef.current={w:rc.width,h:rc.height}}};upd();window.addEventListener(`resize`,upd);return()=>{window.removeEventListener(`resize`,upd),rafRef.current&&cancelAnimationFrame(rafRef.current),bTimer.current&&window.clearTimeout(bTimer.current)}},[]);
 
   let curWorld=DJ_WORLDS[curLvl-1]||DJ_WORLDS[0];
 
@@ -1115,7 +1127,7 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
     A.jsx(`div`,{className:`fr-status-pill`,children:racing?`Live Race...`:curWorld.name}),
 
     /* ONE SINGLE 16:9 FRAME: 4 Portals above + 4 Parallel Curly Team Lines below */
-    A.jsx(`section`,{className:`fr-stage`,onClick:runRace,title:`Click anywhere to replay the 4-team race with a new mischief animation!`,children:A.jsxs(`div`,{className:`fr-canvas`,children:[
+    A.jsx(`section`,{className:`fr-stage`,onClick:runRace,title:`Click anywhere to replay the 4-team race with a new mischief animation!`,children:A.jsxs(`div`,{ref:canvasRef,className:`fr-canvas`,children:[
       A.jsxs(`svg`,{className:`fr-svg`,viewBox:`0 0 1000 562.5`,preserveAspectRatio:`none`,"aria-hidden":`true`,children:[
         /* Top subtle curved road linking the 4 portals */
         FR_TOP_SEGS.map((d,i)=>A.jsx(`path`,{d,className:`fr-top-track`,style:{opacity:revealLvl>i+1?1:0}},`tt-${i}`)),
@@ -1172,7 +1184,7 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
       teams.map((tm,ti)=>A.jsx(`div`,{
         ref:el=>{orbRefs.current[ti]=el},
         className:`fr-tip-orb`,
-        style:{left:`15%`,top:`${((372+FR_LANE_OFF[ti])/5.625).toFixed(2)}%`,backgroundColor:colors[ti],boxShadow:`0 0 18px ${colors[ti]}, 0 0 32px ${colors[ti]}99`,opacity:0},
+        style:{backgroundColor:colors[ti],boxShadow:`0 0 16px ${colors[ti]}, 0 0 28px ${colors[ti]}88`,opacity:0},
         children:frInitial(tm.name)
       },`ob-${tm.id}`))
     ]})})
