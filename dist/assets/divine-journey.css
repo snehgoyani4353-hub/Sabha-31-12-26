@@ -3488,6 +3488,25 @@
   padding: 4px;
 }
 
+/* Compact Vaikunth Lok node so the 4 team lanes pass cleanly underneath without getting cut */
+.fr-portal.lvl-4 .rm-bezel {
+  width: clamp(46px, 6.8vw, 98px);
+  height: clamp(46px, 6.8vw, 98px);
+  padding: 3px;
+}
+
+.fr-portal.lvl-4 .rm-orbit-svg {
+  inset: -14px;
+  width: calc(100% + 28px);
+  height: calc(100% + 28px);
+}
+
+.fr-portal.lvl-4 .rm-world-name {
+  font-size: clamp(7.5px, 0.82vw, 11.5px);
+  line-height: 1.05;
+  padding: 0 3px;
+}
+
 .fr-portal.lvl-5 .rm-bezel {
   width: clamp(70px, 11vw, 158px);
   height: clamp(70px, 11vw, 158px);
