@@ -924,7 +924,7 @@ function DjMilestoneEditor({milestones:e,worldNames:wnProp,durationSec:durProp,o
     ]}),
     A.jsxs(`div`,{className:`flex flex-wrap items-center gap-2`,children:[
       A.jsx(`button`,{type:`button`,onClick:d,className:`px-4 py-1.5 rounded-xl text-xs font-extrabold uppercase tracking-wider cursor-pointer`,style:{background:`linear-gradient(180deg, #F5D576 0%, #D4AF37 100%)`,color:`#1A0918`,border:`1px solid #A67C1E`},children:`Save 5 Dhams & Limits`}),
-      A.jsx(`button`,{type:`button`,onClick:()=>{t({mode:`leaderboard`,divineReplayId:Date.now()}),u({type:`ok`,text:`Started full 5-Dham replay (${djFmtSec(curDur)}) on /stage!`})},className:`px-4 py-1.5 rounded-xl text-xs font-extrabold uppercase tracking-wider cursor-pointer`,style:{background:`linear-gradient(180deg, #1A8F5E 0%, #0E5C3B 100%)`,color:`#FFFDF7`,border:`1px solid #D4AF37`},children:`↻ Replay From Dharti`}),
+      A.jsx(`button`,{type:`button`,onClick:()=>{t({mode:`leaderboard`,divineResetReplayId:Date.now()}),u({type:`ok`,text:`Started full 5-Dham replay from Dharti (${djFmtSec(curDur)}) on /stage!`})},className:`px-4 py-1.5 rounded-xl text-xs font-extrabold uppercase tracking-wider cursor-pointer`,style:{background:`linear-gradient(180deg, #1A8F5E 0%, #0E5C3B 100%)`,color:`#FFFDF7`,border:`1px solid #D4AF37`},children:`↻ Replay From Dharti`}),
       A.jsx(`button`,{type:`button`,onClick:f,className:`px-3 py-1.5 rounded-xl text-xs font-bold uppercase tracking-wider cursor-pointer border`,style:c?{backgroundColor:`#FFFFFF`,borderColor:`#DECBA8`,color:`#6A4E33`}:{backgroundColor:`rgba(255,255,255,0.1)`,borderColor:`rgba(255,255,255,0.2)`,color:`#FEF3C7`},children:`Reset Defaults`})
     ]})
   ]})
@@ -994,6 +994,28 @@ function frMischiefPos(t,target,seed,idx,capU){
       waveAmp=lowMode?Math.min(0.22,Math.max(0.12,target*0.50)):Math.max(0.62,target*0.36),
       raw=base+(wave*env*waveAmp)+(teaseDir*teaseWin*teaseAmp);
   return Math.max(0.02,Math.min(lim,raw))
+}
+/* Fluctuating continuation from resting point fromU -> target (NEVER resets to 0; NEVER drops below fromU when points rise!) */
+function frFluctDelta(t,fromU,target,seed,idx,capU){
+  if(t<=0)return fromU;
+  if(t>=0.999)return target;
+  if(target<=0&&fromU<=0)return 0;
+  let goingUp=target>=fromU,
+      dist=Math.abs(target-fromU),
+      floorU=goingUp?fromU:Math.max(0,target-0.12),
+      ceilU=Math.max(fromU,target,capU),
+      base=fromU+(target-fromU)*frSmooth(t*1.08),
+      s=Math.sin(t*Math.PI),
+      env=s*s*Math.pow(1-t,0.35),
+      ph1=((seed*1.37+idx*1.91)%6.283),
+      ph2=((seed*2.13+idx*2.67)%6.283),
+      wave=Math.sin(t*Math.PI*3.5+ph1)*0.62+Math.sin(t*Math.PI*5.5+ph2)*0.38,
+      teaseWin=Math.exp(-Math.pow((t-0.52)/0.19,2)),
+      teaseDir=Math.sin(seed*2.9+idx*2.1)>=0?1:-0.42,
+      headroom=Math.max(0.16,capU-fromU),
+      amp=goingUp?Math.min(Math.max(0.28,dist*0.85),headroom):Math.max(0.22,dist*0.70),
+      raw=base+(wave*env*amp)+(teaseDir*teaseWin*amp*(goingUp?0.68:0.42));
+  return Math.max(floorU,Math.min(ceilU,raw))
 }
 
 /* Silky 60fps HTML5 Canvas Firecrackers & Golden Confetti Finale when any team hits Akshardham */
@@ -1101,7 +1123,7 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
   let r=l.useMemo(()=>djNormMilestones(e.screenControl?.divineMilestones),[e.screenControl?.divineMilestones]),
       wNames=l.useMemo(()=>djNormWorldNames(e.screenControl?.divineWorldNames),[e.screenControl?.divineWorldNames]),
       durSec=djClampDurationSec(e.screenControl?.divineDurationSec),
-      replayId=e.screenControl?.divineReplayId??0,
+      replayId=e.screenControl?.divineReplayId??0,resetReplayId=e.screenControl?.divineResetReplayId??0,
       teams=e.teams.slice(0,4),
       colors=l.useMemo(()=>teams.map((tm,i)=>frTeamColor(tm.color,i)),[teams]),
       /* 5 Dhams: u in [0, 4] (Dharti=0 -> Swarg=1 -> Golok=2 -> Vaikunth=3 -> Akshardham=4) */
@@ -1134,7 +1156,7 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
       rafRef=l.useRef(null),
       bTimer=l.useRef(null),
       curURef=l.useRef((()=>{try{let raw=sessionStorage.getItem(`sabha_last_race_u_v5`);if(raw){let a=JSON.parse(raw);if(Array.isArray(a)&&a.length===4)return a.map(v=>Math.max(0,Math.min(4,Number(v)||0)))}}catch{}return[0,0,0,0]})()),
-      prevReplayRef=l.useRef((()=>{try{let raw=sessionStorage.getItem(`sabha_last_replay_id_v5`);return raw!==null?Number(raw):replayId}catch{}return replayId})()),
+      prevReplayRef=l.useRef((()=>{try{let raw=sessionStorage.getItem(`sabha_last_replay_id_v5`);return raw!==null?Number(raw):replayId}catch{}return replayId})()),prevResetRef=l.useRef(resetReplayId),
       prevTargetsKeyRef=l.useRef(``),
       prevLvlRef=l.useRef(1),prevRevRef=l.useRef(1),
       [curLvl,setCurLvl]=l.useState(()=>{let mx=Math.max(0,...curURef.current);return mx>=3.98?5:mx>=3?4:mx>=2?3:mx>=1?2:1}),
@@ -1210,8 +1232,8 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
     }
   },[]);
 
-  /* Smooth FORWARD-ONLY continuation from last stopped spot (only reverses if negative points lowered a team) */
-  let runDelta=l.useCallback(()=>{
+  /* Fluctuating continuation RIGHT FROM the resting point (never starts from 0; never drops below fromU when points rise!) */
+  let runDelta=l.useCallback((forceAnim=!1)=>{
     rafRef.current&&cancelAnimationFrame(rafRef.current);
     syncCanvasSize();
     let fromU=[0,1,2,3].map(i=>Math.max(0,Math.min(4,curURef.current[i]||0))),
@@ -1227,7 +1249,15 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
     setRevealLvl(fromLvl);
     if(maxTarget<3.98)setCelebrate(!1);
     applyAll(fromU);
-    if(maxAbsDiff<0.0005){
+    if(maxTarget<=0&&fromMax<=0){
+      applyAll([0,0,0,0]);
+      saveLastU([0,0,0,0],replayId);
+      setCurLvl(1);setRevealLvl(1);setCelebrate(!1);
+      prevLvlRef.current=1;prevRevRef.current=1;
+      setRacing(!1);rafRef.current=null;
+      return
+    }
+    if(!forceAnim&&maxAbsDiff<0.0005){
       applyAll(targets);
       saveLastU(targets,replayId);
       setCurLvl(maxQualLvl);
@@ -1239,23 +1269,17 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
       rafRef.current=null;
       return
     }
-    if(maxTarget<=0&&fromMax<=0){
-      applyAll([0,0,0,0]);
-      saveLastU([0,0,0,0],replayId);
-      setCurLvl(1);setRevealLvl(1);setCelebrate(!1);
-      prevLvlRef.current=1;prevRevRef.current=1;
-      setRacing(!1);rafRef.current=null;
-      return
-    }
     setRacing(!0);
-    let totalMs=Math.max(1500,Math.min(6800,Math.round(maxAbsDiff*7200+1200))),
+    let capU=maxQualLvl>=5?3.94:maxQualLvl-0.10,
+        seed=(Date.now()%10000)/137+Math.random()*5,
+        durCap=Math.min(3e4,Math.max(5e3,Math.round(durSec*1e3))),
+        totalMs=forceAnim?Math.min(18e3,Math.max(5e3,durCap)):Math.min(durCap,Math.max(3600,Math.min(9e3,Math.round(maxAbsDiff*6500+3600)))),
         startAt=null;
     let tick=now=>{
       if(startAt===null)startAt=now;
       let el=now-startAt,
           t=Math.min(1,el/totalMs),
-          eased=frSmooth(t),
-          uArr=[0,1,2,3].map(i=>fromU[i]+diffs[i]*eased);
+          uArr=[0,1,2,3].map(i=>frFluctDelta(t,fromU[i],targets[i]||0,seed,i,capU));
       curURef.current=uArr;
       applyAll(uArr);
       let leadU=Math.max(...uArr),
@@ -1280,7 +1304,7 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
       }
     };
     rafRef.current=requestAnimationFrame(tick)
-  },[targets,replayId,applyAll,saveLastU,syncCanvasSize,fireLevel]);
+  },[targets,replayId,durSec,applyAll,saveLastU,syncCanvasSize,fireLevel]);
 
   /* Full dramatic replay from Dharti (0) — ONLY on explicit Replay button or clicking /stage */
   let runRace=l.useCallback(()=>{
@@ -1331,19 +1355,26 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
 
   let targetsKey=targets.map(v=>v.toFixed(4)).join(`|`);
   l.useEffect(()=>{
-    let replayChanged=replayId!==prevReplayRef.current;
-    if(replayChanged){
+    if(resetReplayId!==prevResetRef.current){
+      prevResetRef.current=resetReplayId;
       prevReplayRef.current=replayId;
       prevTargetsKeyRef.current=targetsKey;
       let id=requestAnimationFrame(()=>runRace());
       return()=>cancelAnimationFrame(id)
     }
-    if(prevTargetsKeyRef.current!==targetsKey){
+    let replayChanged=replayId!==prevReplayRef.current;
+    if(replayChanged){
+      prevReplayRef.current=replayId;
       prevTargetsKeyRef.current=targetsKey;
-      let id=requestAnimationFrame(()=>runDelta());
+      let id=requestAnimationFrame(()=>runDelta(!0));
       return()=>cancelAnimationFrame(id)
     }
-  },[replayId,targetsKey,runRace,runDelta]);
+    if(prevTargetsKeyRef.current!==targetsKey){
+      prevTargetsKeyRef.current=targetsKey;
+      let id=requestAnimationFrame(()=>runDelta(!1));
+      return()=>cancelAnimationFrame(id)
+    }
+  },[resetReplayId,replayId,targetsKey,runRace,runDelta]);
 
   l.useEffect(()=>{let upd=()=>{syncCanvasSize();applyAll(curURef.current)};upd();window.addEventListener(`resize`,upd);return()=>{window.removeEventListener(`resize`,upd),rafRef.current&&cancelAnimationFrame(rafRef.current),bTimer.current&&window.clearTimeout(bTimer.current)}},[syncCanvasSize,applyAll]);
 
@@ -1396,7 +1427,7 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
     A.jsx(`div`,{className:`fr-status-pill`,children:racing?`Live Race...`:celebrate?`${akName}!`:curWorldName}),
 
     /* ONE SINGLE 16:9 FRAME: 5 Dham Portals + 4 Parallel Curly Team Lines */
-    A.jsx(`section`,{className:`fr-stage`,onClick:runRace,title:`Click anywhere to replay from Dharti!`,children:A.jsxs(`div`,{ref:canvasRef,className:`fr-canvas fr-zoom-${revealLvl}`,children:[
+    A.jsx(`section`,{className:`fr-stage`,onClick:()=>runDelta(!0),title:`Click anywhere to animate from current resting point with fluctuation!`,children:A.jsxs(`div`,{ref:canvasRef,className:`fr-canvas fr-zoom-${revealLvl}`,children:[
       A.jsxs(`svg`,{className:`fr-svg`,viewBox:`0 0 1000 562.5`,preserveAspectRatio:`none`,"aria-hidden":`true`,children:[
         /* Top subtle curved road linking the 5 portals (cut off neatly at last revealed Dham) */
         FR_TOP_SEGS.map((d,i)=>A.jsx(`path`,{d,className:`fr-top-track`,style:{opacity:revealLvl>i+1?1:0}},`tt-${i}`)),
