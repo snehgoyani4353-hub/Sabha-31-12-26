@@ -346,7 +346,7 @@ function StudioOnePage(p){
       {coverUrl,uploadCover,removeCover}=vr(e.coverPhotoUpdatedAt,p.onNotifyCoverPhotoUpdated||(()=>{})),
       say=msg=>{setToast(msg),window.setTimeout(()=>setToast(null),2400)};
 
-  l.useEffect(()=>{let id=window.setInterval(()=>setNow(Date.now()),250);return()=>window.clearInterval(id)},[]);l.useEffect(()=>{fetch(`/api/info`).then(r=>r.ok?r.json():null).then(d=>{d&&d.lanIp&&setLanUrl(`Wi-Fi: ${d.lanIp}:${d.port}`)}).catch(()=>{})},[]);
+  l.useEffect(()=>{let id=window.setInterval(()=>setNow(Date.now()),250);return()=>window.clearInterval(id)},[]);l.useEffect(()=>{fetch(`/api/info`).then(r=>r.ok?r.json():null).then(d=>{if(!d)return;if(d.lanIp)setLanUrl(`Wi-Fi: ${d.lanIp}:${d.port}`);else if(d.mode===`cloud`)setLanUrl(`Cloud Sync Live`)}).catch(()=>{})},[]);
   l.useEffect(()=>{setMasterDraft(String(curMasterMin))},[curMasterMin]);
   l.useEffect(()=>{setRMin(String(Math.floor(curRoundSec/60))),setRSec(String(curRoundSec%60))},[curRoundSec]);
   l.useEffect(()=>{setTickerDraft(m.announcementText||``)},[m.announcementText]);
@@ -1420,7 +1420,7 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
     /* Clean 4-Team Color Legend (Zero Numbers, Zero Ranks!) */
     A.jsx(`div`,{className:`fr-legend`,children:teams.map((tm,i)=>A.jsxs(`div`,{className:`fr-leg-item`,children:[
       A.jsx(`span`,{className:`fr-leg-dot`,style:{backgroundColor:colors[i],boxShadow:`0 0 10px ${colors[i]}`},children:frInitial(tm.name)}),
-      A.jsx(`span`,{className:`fr-leg-name`,children:tm.name})
+      A.jsx(`span`,{className:`fr-leg-name`,children:tm.name}),A.jsx(`span`,{className:`fr-leg-pts`,children:tm.score})
     ]},tm.id))}),
 
     /* Live Status Pill (top-right) */
@@ -1478,11 +1478,14 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
       },`sb-${tm.id}`)),
 
       /* 4 Moving Luminous Tip Orbs welded directly to each team line tip */
-      teams.map((tm,ti)=>A.jsx(`div`,{
+      teams.map((tm,ti)=>A.jsxs(`div`,{
         ref:el=>{orbRefs.current[ti]=el},
         className:`fr-tip-orb`,
         style:{backgroundColor:colors[ti],boxShadow:`0 0 16px ${colors[ti]}, 0 0 28px ${colors[ti]}88`,opacity:0},
-        children:frInitial(tm.name)
+        children:[
+          frInitial(tm.name),
+          A.jsx(`span`,{className:`fr-orb-pts`,children:tm.score})
+        ]
       },`ob-${tm.id}`))
     ]})})
   ]})
@@ -1518,7 +1521,7 @@ function ii({state:e}){let[t,n]=l.useState(()=>Date.now()),r=typeof window<`u`&&
   l.useEffect(()=>{
     let bc=null;
     typeof BroadcastChannel<`u`&&(bc=new BroadcastChannel(ar),i.current=bc,bc.onmessage=ev=>{let d=ev.data;d&&typeof d.updatedAt==`number`&&t(prev=>d.updatedAt>=prev.updatedAt?d:prev)});
-    let onSt=ev=>{if(ev.key===`kirtan_housie_sabha_state_v2`&&ev.newValue)try{let d=JSON.parse(ev.newValue);d&&typeof d.updatedAt==`number`&&t(prev=>d.updatedAt>=prev.updatedAt?d:prev)}catch{}};
+    let onSt=ev=>{if(ev.key===ir&&ev.newValue)try{let d=JSON.parse(ev.newValue);d&&typeof d.updatedAt==`number`&&t(prev=>d.updatedAt>=prev.updatedAt?d:prev)}catch{}};
     window.addEventListener(`storage`,onSt);
     let alive=!0;
     const pullState=(seedIfEmpty)=>{
@@ -1534,14 +1537,15 @@ function ii({state:e}){let[t,n]=l.useState(()=>Date.now()),r=typeof window<`u`&&
     pullState(!0);
     let es=null;
     try{
-      if(typeof EventSource<`u`){
+      let isVercel=typeof window<`u`&&window.location.hostname.endsWith(`.vercel.app`);
+      if(!isVercel&&typeof EventSource<`u`){
         es=new EventSource(`/api/events`);
         es.addEventListener(`state`,ev=>{
           try{let d=JSON.parse(ev.data);d&&d.state&&applyRemote(d.rev,d.state)}catch{}
         })
       }
     }catch{}
-    let pollId=window.setInterval(()=>pullState(!1),1500);
+    let pollId=window.setInterval(()=>pullState(!1),1000);
     return()=>{
       alive=!1;
       window.removeEventListener(`storage`,onSt);
