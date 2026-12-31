@@ -1420,7 +1420,7 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
     /* Clean 4-Team Color Legend (Zero Numbers, Zero Ranks!) */
     A.jsx(`div`,{className:`fr-legend`,children:teams.map((tm,i)=>A.jsxs(`div`,{className:`fr-leg-item`,children:[
       A.jsx(`span`,{className:`fr-leg-dot`,style:{backgroundColor:colors[i],boxShadow:`0 0 10px ${colors[i]}`},children:frInitial(tm.name)}),
-      A.jsx(`span`,{className:`fr-leg-name`,children:tm.name}),A.jsx(`span`,{className:`fr-leg-pts`,children:tm.score})
+      A.jsx(`span`,{className:`fr-leg-name`,children:tm.name}),!racing&&A.jsx(`span`,{className:`fr-leg-pts`,children:tm.score})
     ]},tm.id))}),
 
     /* Live Status Pill (top-right) */
@@ -1484,7 +1484,7 @@ function DivineJourneyLeaderboard({state:e,soundEnabled:t,isPreview:n}){
         style:{backgroundColor:colors[ti],boxShadow:`0 0 16px ${colors[ti]}, 0 0 28px ${colors[ti]}88`,opacity:0},
         children:[
           frInitial(tm.name),
-          A.jsx(`span`,{className:`fr-orb-pts`,children:tm.score})
+          !racing&&A.jsx(`span`,{className:`fr-orb-pts`,children:tm.score})
         ]
       },`ob-${tm.id}`))
     ]})})
